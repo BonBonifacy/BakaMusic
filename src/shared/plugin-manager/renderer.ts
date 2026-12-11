@@ -145,9 +145,7 @@ function getSortedSupportedPlugin(capability: IPlugin.Capability) {
 function getSearchablePlugins(kind?: IMedia.SupportMediaType) {
     return getSupportedPlugin("search").filter((plugin) =>
         plugin.kind === "provider"
-        && (!kind || !plugin.supportedSearchType || plugin.supportedSearchType.includes(kind))
-        && (!kind || !["sheet", "album", "artist"].includes(kind)
-            || plugin.capabilities.includes("collections.members")),
+        && (!kind || !plugin.supportedSearchType || plugin.supportedSearchType.includes(kind)),
     );
 }
 function getSortedSearchablePlugins(kind?: IMedia.SupportMediaType) {

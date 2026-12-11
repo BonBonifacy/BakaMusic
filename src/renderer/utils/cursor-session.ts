@@ -6,6 +6,7 @@ export interface CursorSnapshot<T, E = IMedia.IMediaBase> {
     nextCursor: string | null;
     loaded: boolean;
     status: RequestStateCode;
+    error?: string;
 }
 
 /** A continuation belongs to one request generation and advances only on success. */
@@ -43,7 +44,7 @@ export class CursorSession<T, E = IMedia.IMediaBase> {
         if (this.value.loaded && this.value.nextCursor === null) return Promise.resolve();
         const generation = this.generation;
         const previous = this.value;
-        this.publish({ ...previous, status: previous.loaded ? RequestStateCode.PENDING_REST_PAGE : RequestStateCode.PENDING_FIRST_PAGE });
+        this.publish({ ...previous, error: undefined, status: previous.loaded ? RequestStateCode.PENDING_REST_PAGE : RequestStateCode.PENDING_FIRST_PAGE });
         // Defer the request so pending is installed even when fetch throws synchronously.
         const pending = Promise.resolve().then(() => fetch(previous.nextCursor)).then((page) => {
             if (generation !== this.generation) return;
@@ -68,8 +69,11 @@ export class CursorSession<T, E = IMedia.IMediaBase> {
                 loaded: true,
                 status: page.nextCursor === null ? RequestStateCode.FINISHED : RequestStateCode.PARTLY_DONE,
             });
-        }).catch(() => {
-            if (generation === this.generation) this.publish({ ...previous, status: RequestStateCode.ERROR });
+        }).catch((err: unknown) => {
+            if (generation === this.generation) {
+                const message = err instanceof Error ? err.message : String(err ?? "Unknown error");
+                this.publish({ ...previous, status: RequestStateCode.ERROR, error: message });
+            }
         }).finally(() => {
             if (generation === this.generation) this.pending = null;
         });

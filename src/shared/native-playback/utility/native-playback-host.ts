@@ -320,12 +320,16 @@ if (!hasAc4Decoder) {
 }
 
 const rawClientApiVersion = Number(api.clientApiVersion());
+// MPV_FORMAT_STRING renders this string-list as comma-separated tokens, not JSON.
+const protocols = (getStringProperty("protocol-list") ?? "")
+    .split(",").map((protocol) => protocol.trim()).filter(Boolean);
 const capabilities: INativePlaybackCapabilities = {
     available: true,
     engine: "libmpv",
     version: getStringProperty("mpv-version") ?? undefined,
     clientApiVersion: `${(rawClientApiVersion >>> 16) & 0xffff}.${rawClientApiVersion & 0xffff}`,
     mediaBackend: "librempeg",
+    protocols,
     decoders: Array.from(new Set(decoderList.flatMap((decoder) => [
         decoder.codec,
         decoder.driver,

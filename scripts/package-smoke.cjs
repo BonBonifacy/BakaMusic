@@ -926,6 +926,7 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
                 clientApiVersion: initialCapabilities.clientApiVersion,
                 mediaBackend: initialCapabilities.mediaBackend,
                 engine: initialCapabilities.engine,
+                httpsSupported: ["https", "tls"].every((protocol) => initialCapabilities.protocols?.includes(protocol)),
                 playing: results,
             };
         })()`, "libmpv + LibreMPEG AC-4 playback boundary");
@@ -1012,6 +1013,7 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
                 clientApiVersion: "2.5",
                 mediaBackend: "librempeg",
                 engine: "libmpv",
+                httpsSupported: true,
                 playing: {
                     wav: true,
                     alac: true,

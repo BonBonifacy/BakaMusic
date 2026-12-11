@@ -67,6 +67,7 @@ export interface INativePlaybackCapabilities {
     clientApiVersion?: string;
     mediaBackend?: string;
     decoders?: string[];
+    protocols?: string[];
 }
 
 /** Entry from mpv `audio-device-list` (name is the value for `audio-device`). */

@@ -282,6 +282,29 @@ function validateMpvRuntime(directory) {
     if (decoderProbe.status !== 0 || !/\bac4\b/i.test(decoderProbe.stdout)) {
         throw new Error("libmpv runtime does not contain the LibreMPEG AC-4 decoder");
     }
+    const protocolProbe = spawnSync(path.join(directory, ffmpegName), [
+        "-hide_banner",
+        "-protocols",
+    ], {
+        encoding: "utf8",
+        maxBuffer: 1024 * 1024,
+        timeout: 15_000,
+        windowsHide: true,
+    });
+    if (protocolProbe.status !== 0) {
+        throw new Error("Unable to verify libmpv runtime input protocols");
+    }
+    const inputProtocols = new Set();
+    let inputSection = false;
+    for (const line of protocolProbe.stdout.split(/\r?\n/)) {
+        const value = line.trim();
+        if (value === "Input:") inputSection = true;
+        else if (value === "Output:") inputSection = false;
+        else if (inputSection) inputProtocols.add(value);
+    }
+    if (!inputProtocols.has("https") || !inputProtocols.has("tls")) {
+        throw new Error("libmpv runtime is missing HTTPS/TLS input support; install a TLS-enabled runtime build");
+    }
 }
 
 async function pruneMpvCommandLineTools(directory) {

@@ -72,6 +72,7 @@ async function cursorTests() {
     await pending;
     await session.load(async (cursor) => { requests.push(cursor); throw new Error("network failed"); });
     assert.equal(session.getSnapshot().status, RequestStateCode.ERROR);
+    assert.equal(session.getSnapshot().error, "network failed", "request failures remain visible for collection retry");
     assert.equal(session.getSnapshot().nextCursor, "next-opaque");
     assert.deepEqual(session.getSnapshot().items.map((item) => item.id), [7]);
     await session.load(async (cursor) => { requests.push(cursor); return { items: [track("7")], nextCursor: null, revision: "r1" }; });
@@ -573,7 +574,7 @@ async function completedSearchRevisionTests() {
             }),
             useSortedPlugins: () => registry,
         });
-        for (const name of ["@/renderer/components/Condition", "@/renderer/components/Loading", "./AlbumResult", "./MusicResult", "./ArtistResult", "./SheetResult"]) mocks.set(name, defaultModule(empty));
+        for (const name of ["@/renderer/components/Condition", "@/renderer/components/Loading", "@/renderer/components/ErrorAlert", "./AlbumResult", "./MusicResult", "./ArtistResult", "./SheetResult"]) mocks.set(name, defaultModule(empty));
         mocks.set("@/renderer/components/SwitchCase", defaultModule({ Switch: empty, Case: empty }));
         const store = load("src/renderer/pages/main-page/views/search-view/store/search-result.ts").searchResultsStore;
         store.useValue = store.getValue;
@@ -655,7 +656,7 @@ async function recommendationTagIdentityTests() {
         mocks.set("react-router-dom", { useNavigate: () => empty });
         mocks.set("react-i18next", { useTranslation: () => ({ t: (key) => key }) });
         mocks.set("@/shared/i18n/renderer", { i18n: { t: (key) => key }, isCN: () => false });
-        for (const name of ["@renderer/utils/get-source-name", "@/renderer/utils/get-source-name", "./tag-panel", "@/renderer/components/Condition", "@/renderer/components/Loading", "@/renderer/components/LazyImage", "@/renderer/utils/get-compact-artwork-src", "@/renderer/components/BottomLoadingState", "@/renderer/components/Empty", "@/renderer/components/SvgAsset"]) mocks.set(name, defaultModule(empty));
+        for (const name of ["@renderer/utils/get-source-name", "@/renderer/utils/get-source-name", "./tag-panel", "@/renderer/components/Condition", "@/renderer/components/Loading", "@/renderer/components/LazyImage", "@/renderer/utils/get-compact-artwork-src", "@/renderer/components/BottomLoadingState", "@/renderer/components/Empty", "@/renderer/components/ErrorAlert", "@/renderer/components/SvgAsset"]) mocks.set(name, defaultModule(empty));
         mocks.set("@/renderer/utils/default-album-cover", defaultModule("fixture-cover"));
         mocks.set("@/renderer/utils/img-on-error", { setFallbackAlbum() {} });
         mocks.set("../../../discovery-pages", { getDiscoveryMetaText: () => "" });

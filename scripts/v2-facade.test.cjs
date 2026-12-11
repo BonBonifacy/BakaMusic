@@ -85,8 +85,10 @@ async function main() {
     ipc.emit("@/shared/plugin-manager/sync-plugins", {}, [searchProvider,searchResolver]);
     assert.deepEqual(facade.getSortedSearchablePlugins("music").map(plugin=>plugin.id),[searchProvider.id],
         "resolvers cannot enter provider search selectors");
-    assert.deepEqual(facade.getSortedSearchablePlugins("sheet"),[],
-        "collection search types require collection member paging before their results can be opened");
+    for (const kind of ["sheet", "album", "artist"]) {
+        assert.deepEqual(facade.getSortedSearchablePlugins(kind).map(plugin => plugin.id), [searchProvider.id],
+            "declared collection search does not require member paging capability");
+    }
     const lyricProvider = {...searchProvider,id:"test.lyric.provider",platform:"test.lyric.provider",supportedSearchType:["lyric"]};
     ipc.emit("@/shared/plugin-manager/sync-plugins", {}, [searchProvider,lyricProvider,searchResolver]);
     assert.deepEqual(facade.getSortedSearchablePlugins("lyric").map(plugin=>plugin.id),[lyricProvider.id],

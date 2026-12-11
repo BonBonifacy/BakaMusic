@@ -10,6 +10,8 @@ interface ISearchResult<T extends IMedia.SupportMediaType> {
     query?: string;
     /** 搜索状态 */
     state: RequestStateCode;
+    /** 失败错误信息 */
+    error?: string;
     /** 数据 */
     data: IMedia.SupportMediaItem[T][];
 }

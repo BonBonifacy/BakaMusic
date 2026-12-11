@@ -29,7 +29,7 @@ export default function useSearch() {
                 active.loader.subscribe(() => {
                     if (sessions.get(key) !== active) return;
                     const snapshot = active.loader.getSnapshot();
-                    searchResultsStore.setValue((previous) => ({ ...previous, [type]: { ...previous[type], [plugin.id]: { query: text, state: snapshot.status, data: snapshot.items, nextCursor: snapshot.nextCursor } } }));
+                    searchResultsStore.setValue((previous) => ({ ...previous, [type]: { ...previous[type], [plugin.id]: { query: text, state: snapshot.status, error: snapshot.error, data: snapshot.items, nextCursor: snapshot.nextCursor } } }));
                 });
                 while (sessions.size > 100) {
                     const oldest = sessions.keys().next().value;
