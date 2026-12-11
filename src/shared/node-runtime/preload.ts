@@ -140,7 +140,7 @@ async function postprocessDownloadedFile(
     await ipcRenderer.invoke("@shared/node-runtime/postprocess-download", filePath, payload);
 }
 
-/** Converts MP4/M4A downloads via the bundled libmpv encoders. */
+/** Converts supported downloads through the bundled Rust decoder and encoders. */
 async function transcodeDownloadedFile(
     filePath: string,
     options: IDownloadTranscodeOptions,

@@ -9,7 +9,7 @@
  * 1. Only MP4-family containers are candidates. Real `.mp3` / `.flac` / `.ogg`
  *    downloads are already in their native container and stay untouched.
  * 2. The decision is made on the *actual* codec inside the container (native
- *    MP4 sample-entry probe, with libmpv fallback), never on the extension.
+ *    Rust MP4 sample-entry probe), never on the extension.
  * 3. Dolby / surround codecs are never transcoded. QQ 音乐 dolby is AC-4 in
  *    MP4; downmixing it to stereo MP3 destroys exactly what the user paid for.
  * 4. Lossless in → FLAC (re-encode is still bit-exact). Lossy in → MP3.
@@ -19,13 +19,12 @@
 
 export type DownloadTranscodeMode = "off" | "auto";
 
-export type DownloadMp3Bitrate = "192k" | "256k" | "320k" | "v0";
+export type DownloadMp3Bitrate = "192k" | "256k" | "320k";
 
 export const DOWNLOAD_MP3_BITRATES: readonly DownloadMp3Bitrate[] = [
     "192k",
     "256k",
     "320k",
-    "v0",
 ];
 
 const MEBIBYTE = 1024 * 1024;
@@ -42,9 +41,9 @@ function normalizePositiveInteger(value: number, fallback: number) {
 }
 
 /**
- * LAME/FLAC encode a track mostly on one core. Use roughly one job per
+ * MP3/FLAC encode a track mostly on one core. Use roughly one job per
  * physical core (half the logical CPU count), bounded again by a conservative
- * per-mpv memory estimate. A 64-thread workstation therefore gets 32 jobs;
+ * per-job memory estimate. A 64-thread workstation therefore gets 32 jobs;
  * 128 threads can reach the explicit safety ceiling of 64 jobs.
  */
 export function resolveNativeTranscodeConcurrency(
@@ -134,9 +133,7 @@ const LOSSLESS_CODECS = new Set([
 export type AudioCodecClass = "lossless" | "lossy" | "preserve";
 
 /**
- * Normalize codec names from the native MP4 probe / libmpv fallback. mpv
- * reports plain decoder names (`aac`, `flac`, `ac4`), but some builds add
- * profile suffixes such as `aac_latm` or vendor prefixes.
+ * Normalize codec names reported by the Rust media probe.
  */
 export function normalizeAudioCodecName(codecName: string | null | undefined) {
     return (codecName ?? "").trim().toLowerCase();
@@ -170,18 +167,16 @@ export interface ITranscodeTarget {
     /** Output container + encoder pair. */
     format: "mp3" | "flac";
     extension: ".mp3" | ".flac";
-    /** libmpv `oac` value. */
-    encoder: "libmp3lame" | "flac";
-    /** libmpv `oacopts` value, empty when the encoder needs no tuning. */
+    /** Encoder selected by the codec policy. */
+    encoder: "shine" | "flac";
+    /** Encoding parameters for policy inspection. */
     encoderOptions: string;
     /** True when the conversion preserves every sample. */
     lossless: boolean;
 }
 
 function resolveMp3EncoderOptions(bitrate: DownloadMp3Bitrate) {
-    // LAME V0 is VBR ~245kbps average and transparent for most material;
-    // the fixed rates stay CBR so player/hardware seek tables behave.
-    return bitrate === "v0" ? "q=0" : `b=${bitrate}`;
+    return `b=${bitrate}`;
 }
 
 /**
@@ -217,7 +212,7 @@ export function resolveTranscodeTarget(options: {
     return {
         format: "mp3",
         extension: ".mp3",
-        encoder: "libmp3lame",
+        encoder: "shine",
         encoderOptions: resolveMp3EncoderOptions(options.mp3Bitrate),
         lossless: false,
     };

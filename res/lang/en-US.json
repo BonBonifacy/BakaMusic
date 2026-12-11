@@ -586,7 +586,7 @@
         "size_unknown": "Size unknown",
         "captions": "Captions",
         "no_source": "This song has no available MV",
-        "native_active": "Playing with libmpv"
+        "native_active": "Playing with Chromium"
     },
     "music_detail": {
         "search_lyric": "Search Lyric",
@@ -769,9 +769,7 @@
             "sort_by_collected_oldest": "Sort by collection time, oldest first",
             "audio_output_device": "Audio output device",
             "when_device_removed": "When device is removed",
-            "continue_playing": "Continue playing",
-            "wasapi_exclusive": "WASAPI exclusive mode (Windows)",
-            "wasapi_exclusive_desc": "Open the output device exclusively to reduce mixer interference and latency; other apps may be unable to use the same device"
+            "continue_playing": "Continue playing"
         },
         "download": {
             "download_folder": "Download Directory",
@@ -821,8 +819,7 @@
             "transcode_mode_auto": "Auto",
             "transcode_rules": "Conversion rules",
             "transcode_rules_tip": "Lossy codecs such as AAC → MP3\nLossless codecs such as FLAC and ALAC → FLAC (re-encoding stays bit-exact)\nSurround codecs such as Dolby AC-4, AC-3 and DTS → left untouched\nOnly .m4a / .mp4 style containers are converted. The original is deleted on success and kept on failure, so the download itself never fails.",
-            "transcode_mp3_bitrate": "MP3 bitrate",
-            "transcode_mp3_bitrate_v0": "V0 (variable bitrate, ~245k)"
+            "transcode_mp3_bitrate": "MP3 bitrate"
         },
         "lyric": {
             "enable_status_bar_lyric": "Enable status bar lyric",
@@ -951,7 +948,7 @@
             "playback_behavior": "Playback behavior",
             "playback_behavior_desc": "Errors, double-click and search",
             "audio_device": "Audio output",
-            "audio_device_desc": "Output device, WASAPI exclusive mode, and hot-unplug behavior",
+            "audio_device_desc": "Output device and device disconnection behavior",
             "sheet_defaults": "Playlist defaults",
             "sheet_defaults_desc": "Default sort for new playlists",
             "lyric_window": "Lyric window",

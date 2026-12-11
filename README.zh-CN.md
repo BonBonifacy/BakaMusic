@@ -19,15 +19,15 @@ BakaMusic 是基于 Electron、React 和 TypeScript 的跨平台桌面音乐播�
 ## 功能亮点
 
 - **两套播放详情页**：可在经典沉浸式唱片界面与 AMLL 风格双栏界面间切换，支持动态背景、逐字歌词、全屏和完整播放控制。
-- **统一原生播放核心**：音频与 MV 均由 `libmpv + LibreMPEG` 播放，广泛兼容本地音乐与视频格式，并支持远程 HTTP、HLS、自定义请求头和多档画质。
-- **杜比与高动态范围**：支持 Dolby Atmos 等空间音频档位、AC-4/AC-3 等环绕声媒体，以及 Dolby Vision、HDR10 MV 的识别与原生渲染链路。
+- **Chromium 播放与 Rust 解码**：音频与 MV 由 Chromium 输出，Rust 补充音频格式解码，支持本地媒体、HTTP/HTTPS、自定义请求头和多档画质。
+- **按格式选择播放路径**：视频兼容性取决于 Chromium 与操作系统。补充音频格式解码为 PCM，不提供杜比源码透传、独占音频输出和 DTS 解码。
 - **全平台 MV**：Windows、macOS 和 Linux 均支持 MV 播放、清晰度切换、倍速、全屏及下载；音频与视频状态可同步到 Windows SMTC、macOS MediaPlayer 和 Linux MPRIS2。
 - **V2 插件体系**：内容插件按声明的能力提供搜索、歌单、榜单、歌词、MV、下载与识曲；播放解析插件可与兼容的内容插件显式绑定。现有 LX 脚本（含混淆脚本）仍可原样导入；自动识别失败时可显式选择 LX。停用的是旧版 Baka/MusicFree 插件。
 - **完整歌词体验**：支持 TTML、LRC、YRC、QRC、ESLRC 等格式，以及逐字、翻译、罗马音、Ruby 注音、背景人声、对唱、桌面歌词和迷你模式。
 - **本地库与下载**：提供本地媒体扫描、专辑/艺术家/文件夹浏览、断点续传、批量任务、标签与封面写入、歌词保存和可选下载后转码。
 - **个性化与数据管理**：提供玻璃/扁平界面、自动跟随系统的浅色/深色默认主题、V2 主题包、歌单与听歌统计、WebDAV 备份，以及简体中文、繁体中文和 English。
 
-> Dolby Vision、HDR10、Dolby Atmos 等能力取决于媒体源、操作系统、显示/音频设备及其驱动支持。
+> HDR 视频呈现取决于 Chromium、操作系统、显示器与驱动。空间音频档位标识不代表实际输出为空间音频。
 
 ## 界面
 
@@ -69,12 +69,7 @@ BakaMusic 是基于 Electron、React 和 TypeScript 的跨平台桌面音乐播�
 | macOS x64、arm64 | DMG |
 | Linux amd64、arm64 | DEB / AppImage |
 
-完整发布包已包含对应平台的 libmpv 媒体运行时，无需单独安装播放组件。
-
-媒体运行时固定使用 `runtime-mpv-2a4eb8067c-librempeg-9c00336e26-fb08030026`，
-五平台归档及清单均以不可变发布 URL 和 SHA-256 锁定。
-`npm run runtime:update-manifest` 默认仅刷新这个固定发布；升级需显式指定
-`--manifest-url`。Native 清单内容未变化时，不刷新 `updatedAt` 或生成空更新 PR。
+应用包含 Chromium 和 Rust 音频解码器，无需另行安装媒体播放器。
 
 ## 插件与主题
 

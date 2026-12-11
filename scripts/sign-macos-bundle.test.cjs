@@ -30,8 +30,8 @@ function run() {
     makeFakeMacho(path.join(app, "Contents", "Frameworks", "Electron Helper (Plugin).app", "Contents", "MacOS", "Electron Helper (Plugin)"));
     makeFakeMacho(path.join(app, "Contents", "Frameworks", "Electron Helper (Plugin).app", "Contents", "Resources", "nested.dylib"), "cefaedfe");
     makeFakeMacho(path.join(app, "Contents", "Resources", "app.asar.unpacked", "node_modules", "koffi", "koffi.node"));
-    makeFakeMacho(path.join(app, "Contents", "Resources", "res", ".runtime", "mpv", "darwin-arm64", "lib", "libmpv.2.dylib"));
-    makeFakeMacho(path.join(app, "Contents", "Resources", "res", ".runtime", "mpv", "darwin-arm64", "lib", "libgraphite2.3.dylib"));
+    makeFakeMacho(path.join(app, "Contents", "Resources", "res", ".service", "plugin-v2", "darwin-arm64", "baka-plugin-runtime"));
+    makeFakeMacho(path.join(app, "Contents", "Resources", "res", ".service", "native", "smtc.node"));
     makeFakeText(path.join(app, "Contents", "Resources", "app.asar"), "fake-asar-archive");
     makeFakeText(path.join(app, "Contents", "Resources", "res", "logo.png"), "pngbytes");
     fs.symlinkSync(
@@ -43,9 +43,9 @@ function run() {
     const looseNames = looseMachOFiles.map((file) => path.relative(app, file));
     assert.deepEqual(looseNames, [
         path.join("Contents", "Resources", "app.asar.unpacked", "node_modules", "koffi", "koffi.node"),
-        path.join("Contents", "Resources", "res", ".runtime", "mpv", "darwin-arm64", "lib", "libgraphite2.3.dylib"),
-        path.join("Contents", "Resources", "res", ".runtime", "mpv", "darwin-arm64", "lib", "libmpv.2.dylib"),
-    ], "loose Mach-O targets must be exactly the unpacked addons and runtime dylibs");
+        path.join("Contents", "Resources", "res", ".service", "native", "smtc.node"),
+        path.join("Contents", "Resources", "res", ".service", "plugin-v2", "darwin-arm64", "baka-plugin-runtime"),
+    ], "loose Mach-O targets must be exactly the unpacked addons and Rust runtime and system-media addon");
     assert.equal(
         looseNames.some((name) => name.includes("MacOS")),
         false,

@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
  * nothing re-signs the packaged .app: the fuses plugin re-signs the main
  * executable, but nested helper bundles keep upstream signatures and — more
  * importantly — the loose Mach-O files under Contents/Resources (koffi.node,
- * the libmpv runtime dylibs) are never covered by `codesign --deep`. macOS
+ * the Rust runtime) are never covered by `codesign --deep`. macOS
  * spawns Chromium utility children with CS_KILL|CS_HARD, so one stale
  * signature SIGKILLs the whole utility process. This plugin runs
  * scripts/sign-macos-bundle.cjs after packaging to ad-hoc sign every Mach-O

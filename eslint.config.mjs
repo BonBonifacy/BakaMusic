@@ -7,6 +7,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y-x";
 
 export default [
+    { ignores: ["src/rust/**"] },
     // JavaScript 推荐配置
     js.configs.recommended,
 

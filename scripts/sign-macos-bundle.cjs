@@ -3,14 +3,8 @@
 //
 // Why this exists: `codesign --force --deep --sign -` only re-signs nested
 // bundles and the main executable. It never touches loose Mach-O files under
-// Contents/Resources (koffi.node, the libmpv runtime dylibs under
-// res/.runtime, sharp addons in app.asar.unpacked). One image with stale page
-// hashes is enough for macOS to SIGKILL a child process: Chromium-derived
-// hosts spawn utility processes with CS_KILL|CS_HARD, so the kernel kills the
-// libmpv playback host the moment an invalid page is paged in ("libmpv
-// playback runtime exited with code 9"). Plain ad-hoc signatures carry no
-// hardened runtime and no entitlements, so Library Validation stays off —
-// what must be repaired is signature *validity*, not provenance.
+// Contents/Resources (native addons and the Rust runtime). Sign loose files
+// explicitly before sealing the outer bundle so their page hashes stay valid.
 //
 // Sign order matters: loose files first, nested bundles deepest-first, and
 // the outer .app last so its CodeResources seal covers the final bytes.

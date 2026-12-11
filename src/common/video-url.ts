@@ -1,7 +1,7 @@
 /**
  * Kugou signs these MV paths for its HTTP CDN endpoint. The plugin can still
  * return an HTTPS URL, but the edge serves a certificate for a different host,
- * so libmpv and Node correctly reject the TLS handshake. Keep the established
+ * so Chromium and Node correctly reject the TLS handshake. Keep the established
  * endpoint normalization in one process-neutral helper so playback, probing,
  * fallback sources, and downloads all use the same working URL.
  */

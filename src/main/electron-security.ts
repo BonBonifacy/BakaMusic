@@ -11,9 +11,9 @@ const productionCsp = [
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: file: bakamusic-theme: https: http:",
-    "media-src 'self' data: blob: file: bakamusic-theme: https: http:",
+    "media-src 'self' data: blob: file: bakamusic-theme: bakamusic-stream: https: http:",
     "font-src 'self' data: file: bakamusic-theme:",
-    "connect-src 'self' https: http: ws: wss:",
+    "connect-src 'self' bakamusic-stream: https: http: ws: wss:",
     "worker-src 'self' blob:",
     "frame-src 'self' data: blob: bakamusic-theme:",
     "object-src 'none'",
@@ -26,9 +26,9 @@ const developmentCsp = [
     "script-src 'self' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: file: bakamusic-theme: https: http:",
-    "media-src 'self' data: blob: file: bakamusic-theme: https: http:",
+    "media-src 'self' data: blob: file: bakamusic-theme: bakamusic-stream: https: http:",
     "font-src 'self' data: file: bakamusic-theme:",
-    "connect-src 'self' https: http: ws: wss:",
+    "connect-src 'self' bakamusic-stream: https: http: ws: wss:",
     "worker-src 'self' blob:",
     "frame-src 'self' data: blob: bakamusic-theme:",
     "object-src 'none'",
@@ -102,7 +102,13 @@ export function setupSessionSecurity() {
     sessionSecurityConfigured = true;
 
     const appSession = session.defaultSession;
-    appSession.setPermissionCheckHandler(() => false);
+    appSession.setPermissionCheckHandler((requester, permission, _origin, details) => (
+        permission === "speaker-selection"
+        && requester?.id === displayMediaOwnerId
+        && details.isMainFrame
+        && typeof details.requestingUrl === "string"
+        && isSameApplicationDocument(details.requestingUrl, requester.getURL())
+    ));
     appSession.setPermissionRequestHandler((requester, permission, callback, details) => {
         const mediaTypes = "mediaTypes" in details ? details.mediaTypes : undefined;
         const allowDisplayCapture = (
@@ -116,7 +122,11 @@ export function setupSessionSecurity() {
             && displayMediaOwnerId === requester.id
             && details.isMainFrame
             && isSameApplicationDocument(details.requestingUrl, requester.getURL());
-        callback(allowDisplayCapture);
+        const allowSpeakerSelection = permission === "speaker-selection"
+            && requester.id === displayMediaOwnerId
+            && details.isMainFrame
+            && isSameApplicationDocument(details.requestingUrl, requester.getURL());
+        callback(allowDisplayCapture || allowSpeakerSelection);
     });
     appSession.webRequest.onHeadersReceived((details, callback) => {
         const responseHeaders = { ...details.responseHeaders };

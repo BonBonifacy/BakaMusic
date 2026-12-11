@@ -46,7 +46,7 @@ assert.match(read("res/.service/service-ipc.cjs"), /process\.parentPort/);
 for (const workflowPath of [
     ".github/workflows/build.yml",
     ".github/workflows/release.yml",
-    ".github/workflows/runtime-update.yml",
+    ".github/workflows/native-update.yml",
 ]) {
     const source = read(workflowPath);
     assert.doesNotThrow(() => YAML.parse(source));
@@ -58,6 +58,9 @@ for (const workflowPath of [
     assert.doesNotMatch(source, /softprops\//);
 }
 
+assert.equal(fs.existsSync(path.join(root, ".github/workflows/runtime-update.yml")), false);
+const packageCommands = Object.values(packageJson.scripts).join("\n");
+assert.doesNotMatch(packageCommands, /install-media-runtimes|runtime:install/);
 const buildWorkflow = read(".github/workflows/build.yml");
 assert.match(buildWorkflow, /permissions: \{\}/);
 assert.match(buildWorkflow, /cache: npm/);

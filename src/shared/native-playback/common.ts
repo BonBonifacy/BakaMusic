@@ -29,38 +29,10 @@ export interface INativePlaybackSnapshot {
     audioDeviceAdded?: boolean;
 }
 
-export type NativePlaybackCommand =
-    | {
-        operation: "load";
-        sourceId: string;
-        url: string;
-        headers?: Record<string, string>;
-    }
-    | { operation: "play"; sourceId: string }
-    | { operation: "pause"; sourceId: string }
-    | { operation: "stop"; sourceId: string }
-    | { operation: "seek"; sourceId: string; seconds: number }
-    | { operation: "volume"; sourceId: string; volume: number }
-    | { operation: "speed"; sourceId: string; speed: number }
-    | { operation: "pitch"; sourceId: string; semitones: number }
-    | { operation: "loop"; sourceId: string; enabled: boolean }
-    | { operation: "output-device"; sourceId: string; deviceId: string }
-    /** Windows WASAPI exclusive mode via mpv audio-exclusive */
-    | { operation: "audio-exclusive"; sourceId: string; enabled: boolean };
-
-export type NativePlaybackRuntimeCommand =
-    | Exclude<NativePlaybackCommand, { operation: "load" }>
-    | {
-        operation: "load";
-        sourceId: string;
-        url: string;
-        sourceType: "path" | "location";
-        headers?: Record<string, string>;
-    };
-
 export interface INativePlaybackCapabilities {
     available: boolean;
-    engine: "libmpv";
+    engine: "chromium-rust";
+    rustDecoderAvailable?: boolean;
     systemMediaControls?: boolean;
     systemMediaControlsActive?: boolean;
     version?: string;
@@ -70,11 +42,53 @@ export interface INativePlaybackCapabilities {
     protocols?: string[];
 }
 
-/** Entry from mpv `audio-device-list` (name is the value for `audio-device`). */
-export interface INativeAudioOutputDevice {
-    /** mpv device id, e.g. `auto` or `wasapi/{guid}` */
-    id: string;
-    description: string;
+export interface IPreparePlaybackSource {
+    sourceId: string;
+    url: string;
+    headers?: Record<string, string>;
+    decode?: boolean;
+}
+
+export interface IPreparedPlaybackSource {
+    url: string;
+    mode: "chromium" | "rust";
+    duration?: number;
+}
+
+export interface IPrepareVideoSource {
+    sourceId: string;
+    url: string;
+    headers?: Record<string, string>;
+}
+
+export interface IPreparedVideoSource {
+    sourceId: string;
+    mode: "chromium" | "native";
+    frameUrl?: string;
+    width?: number;
+    height?: number;
+    duration?: number;
+    profile?: number;
+    outputDynamicRange?: "sdr";
+}
+
+export interface IVideoClockUpdate {
+    sourceId: string;
+    currentTime: number;
+    playing: boolean;
+    speed: number;
+    revision: number;
+    serial: number;
+    visible: boolean;
+}
+
+export interface IVideoPlaybackSession {
+    sourceId: string;
+    title: string;
+    artist: string;
+    album: string;
+    artwork: string;
+    appMediaId: string;
 }
 
 export interface INativeVideoSource {
@@ -88,54 +102,9 @@ export interface INativeVideoSource {
     dynamicRange?: IPlugin.VideoDynamicRange;
 }
 
-export interface INativeVideoSurfaceBounds {
-    /** CSS-pixel offset from the main BrowserWindow content area. */
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    borderRadius: number;
-}
-
-export interface INativeVideoSurfaceUpdate {
-    sourceId: string;
-    bounds: INativeVideoSurfaceBounds;
-    visible: boolean;
-}
-
 export type NativeVideoCommand =
     | { operation: "play"; sourceId: string }
     | { operation: "pause"; sourceId: string }
     | { operation: "seek"; sourceId: string; seconds: number }
     | { operation: "volume"; sourceId: string; volume: number }
     | { operation: "speed"; sourceId: string; speed: number };
-
-export interface INativeVideoSourceSelect {
-    sourceId: string;
-    sourceKey: string;
-}
-
-export interface INativeVideoOpenRequest {
-    sourceId: string;
-    title: string;
-    artist: string;
-    album: string;
-    artwork: string;
-    appMediaId: string;
-    sources: INativeVideoSource[];
-    initialSourceKey: string;
-    volume: number;
-    surface: Omit<INativeVideoSurfaceUpdate, "sourceId">;
-}
-
-export interface INativeVideoSourcesUpdate {
-    sourceId: string;
-    sources: INativeVideoSource[];
-}
-
-export interface INativeVideoEvent {
-    sourceId: string;
-    type: "closed" | "error" | "snapshot";
-    error?: string;
-    snapshot?: INativePlaybackSnapshot;
-}

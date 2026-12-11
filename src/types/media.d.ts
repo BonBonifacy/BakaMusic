@@ -36,6 +36,11 @@ declare namespace IMusic {
     | "time-rev";
 
   interface IMusicSource {
+    audioInfo?: {
+      codec?: string;
+      decoder?: string;
+      outputVerified?: boolean;
+    };
     /** 播放的http请求头 */
     headers?: Record<string, string>;
     /** 兜底播放 */

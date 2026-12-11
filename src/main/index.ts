@@ -60,7 +60,10 @@ import NativePlaybackManager from "@shared/native-playback/main";
 import { setupDlnaMain } from "@shared/dlna/main";
 import MvOverlayManager from "@shared/mv-overlay/main";
 
-registerThemeProtocolScheme();
+registerThemeProtocolScheme([{
+    scheme: "bakamusic-stream",
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
 
 // portable
 if (process.platform === "win32") {

@@ -1,0 +1,46 @@
+const assert = require("node:assert/strict");
+const Module = require("node:module");
+const { EventEmitter } = require("node:events");
+const { PassThrough, Writable } = require("node:stream");
+const children = [];
+const frames = [];
+const original = Module._load;
+Module._load = function (name, parent, isMain) {
+    if (name === "child_process") return { spawn(executable, args, options) {
+        assert.equal(options.shell, false); assert.equal(options.windowsHide, true);
+        assert.equal(options.env.GITHUB_TOKEN, undefined);
+        const child = new EventEmitter();
+        child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.exitCode = null;
+        child.stdin = new Writable({ write(chunk, _encoding, callback) { frames.push({ child, value: JSON.parse(chunk) }); callback(); } });
+        child.kill = () => { child.killed = true; };
+        children.push(child); return child;
+    } };
+    return original.call(this, name, parent, isMain);
+};
+const { AudioRuntimeClient } = require("../src/common/audio-runtime-client.ts");
+Module._load = original;
+const respond = (frame, result) => frame.child.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: frame.value.id, result }) + "\n");
+async function run() {
+    const client = new AudioRuntimeClient("decoder");
+    const abort = new AbortController();
+    const pending = client.call("audio.open", { url: "source" }, 1000, abort.signal);
+    const opened = frames.at(-1);
+    abort.abort(); await assert.rejects(pending, /cancelled/);
+    assert.equal(frames.at(-1).value.method, "cancel");
+    assert.deepEqual(frames.at(-1).value.params, { requestId: opened.value.id });
+    // Opening can finish while cancellation is in transit. Retire that late session.
+    respond(opened, { token: "late-token", url: "http://127.0.0.1/audio/late-token" });
+    await new Promise(setImmediate);
+    const close = frames.at(-1); assert.equal(close.value.method, "audio.close");
+    assert.equal(close.value.params.token, "late-token"); respond(close, {});
+    const requests = Array.from({ length: 16 }, () => client.call("audio.probe", {}));
+    await assert.rejects(client.call("audio.probe", {}), /limit/);
+    client.dispose(); for (const request of requests) await assert.rejects(request, /disposed/);
+    const timeout = client.call("audio.probe", {}, 5); await assert.rejects(timeout, /timed out/);
+    assert.equal(children.at(-1).killed, true);
+    const malformed = client.call("audio.probe", {}); children.at(-1).stdout.write("invalid\n");
+    await assert.rejects(malformed); assert.equal(children.at(-1).killed, true);
+    client.dispose();
+    console.log("Rust audio client: cancellation races, request bounds, timeout and malformed responses passed");
+}
+run().catch((error) => { console.error(error); process.exitCode = 1; });

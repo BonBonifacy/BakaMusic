@@ -22,7 +22,7 @@ module.exports = async function prepareRecognitionSmoke(writePlugin, origin) {
     const hash = "B".repeat(32);
     const code = generated.body.replaceAll(endpoint, `${origin}/recognition`) + `
 handlers.entities.get = r => ({...r.entity, artwork:${JSON.stringify(`${origin}/pixel.png`)}, qualities:{"128k":{hash:${JSON.stringify(hash)},size:123456}}});
-handlers.media.resolve = r => ({url:${JSON.stringify(`${origin}/native-video.wav`)},quality:r.quality});
+handlers.media.resolve = r => ({url:${JSON.stringify(`${origin}/native-audio.wav`)},headers:{"x-bakamusic-smoke":"chromium"},quality:r.quality});
 `;
     const captures = [];
     let failure;

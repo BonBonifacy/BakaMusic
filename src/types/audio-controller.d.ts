@@ -21,7 +21,7 @@ export interface IAudioController {
      */
     reloadTrack?(options?: { seekTo?: number; autoPlay?: boolean }): boolean;
 
-    /** 释放 libmpv 音频实例持有的输出端点，同时保留当前音源以便稍后恢复。 */
+    /** Suspend playback while retaining the source for restoration. */
     suspendForVideo?(): Promise<void>;
 
     // 暂停
@@ -48,13 +48,6 @@ export interface IAudioController {
     // 设置输出设备id
     setSinkId(deviceId: string): Promise<void>;
 
-    /**
-     * Windows WASAPI exclusive mode (no-op / shared on other platforms).
-     * When enabled, the device is locked for this process via libmpv.
-     */
-    setAudioExclusive?(enabled: boolean): Promise<void>;
-
-    // 清空当前播放的歌曲
     reset(): void;
 
     // 销毁audio实例

@@ -51,7 +51,7 @@ function testStaticContracts() {
     assert.match(nativeInstaller, /modules\.add\("smtc"\)/);
     assert.match(
         nativeManifestUpdater,
-        /\["qmc2", "ence", "taglib", "transcode", "smtc"\]/,
+        /\["qmc2", "ence", "taglib", "smtc"\]/,
     );
 }
 

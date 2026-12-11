@@ -1,0 +1,17 @@
+[package]
+name = "baka-video"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "GPL-3.0-or-later"
+
+[dependencies]
+baka-audio-decode = { path = "../baka-audio-decode" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
+wgpu = "24"
+baka-dovi-core = { git = "https://github.com/Zencok/baka-dovi.git", rev = "314dd4c4309b05d97609f7cfe92750ac9292a837" }
+baka-dovi-container = { git = "https://github.com/Zencok/baka-dovi.git", rev = "314dd4c4309b05d97609f7cfe92750ac9292a837" }
+baka-dovi-gpu = { git = "https://github.com/Zencok/baka-dovi.git", rev = "314dd4c4309b05d97609f7cfe92750ac9292a837" }
+baka-dovi-hwdec = { git = "https://github.com/Zencok/baka-dovi.git", rev = "314dd4c4309b05d97609f7cfe92750ac9292a837" }

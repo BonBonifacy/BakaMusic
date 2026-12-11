@@ -34,7 +34,7 @@ const expectedPlatform = readOption("--platform", process.platform);
 const manifestModules = JSON.parse(fs.readFileSync(
     path.join(root, "scripts", "native-modules-manifest.json"),
     "utf8",
-)).modules || ["qmc2", "ence", "taglib", "transcode"];
+)).modules || ["qmc2", "ence", "taglib"];
 const defaultModules = new Set(manifestModules);
 if (process.platform === "win32" || process.platform === "darwin") {
     defaultModules.add("smtc");
@@ -53,7 +53,6 @@ const requiredExports = {
     qmc2: ["decryptEKey", "createDecoder", "decrypt", "destroyDecoder"],
     ence: ["createDecoder", "getInfo", "getHeader", "decrypt", "destroyDecoder"],
     taglib: ["readTags", "writeTags"],
-    transcode: ["probeMp4AudioCodec", "probeAudioCodec", "transcode"],
     smtc: ["isSupported", "initialize", "update", "clear", "dispose"],
 };
 

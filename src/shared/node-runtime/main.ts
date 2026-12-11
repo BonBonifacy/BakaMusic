@@ -21,7 +21,8 @@ import {
     resolveNativeTranscodeConcurrency,
     resolveNodeRuntimeWorkingSetLimitBytes,
 } from "@/common/audio-transcode";
-import { getMpvRuntimeDirectory } from "@shared/native-playback/runtime-path";
+import { audioRuntimePath } from "@/common/audio-runtime-client";
+import getResourcePath from "@/common/get-resource-path";
 import { DownloadState, supportLocalMediaType } from "@/common/constant";
 import type { IWindowManager } from "@/types/window-manager";
 import {
@@ -490,9 +491,6 @@ class NodeRuntimeManager {
         if (this.shuttingDown) {
             throw new Error("Node runtime is shutting down");
         }
-        // The bundled libmpv doubles as the download transcoder. Exporting its
-        // directory here keeps the utility from having to resolve app paths.
-        const mpvRuntimeDirectory = getMpvRuntimeDirectory();
         const child = utilityProcess.fork(
             path.resolve(__dirname, "node_runtime_host.js"),
             [],
@@ -501,12 +499,11 @@ class NodeRuntimeManager {
                 execArgv: ["--max-old-space-size=384"],
                 env: {
                     ...process.env,
-                    BAKAMUSIC_MPV_DIR: mpvRuntimeDirectory,
+                    BAKA_AUDIO_RUNTIME_PATH: audioRuntimePath(getResourcePath("")),
                     // N-API AsyncWorker uses libuv. Reserve four lanes for
                     // downloads, fs metadata and watcher work while every
                     // native encoder has a dedicated lane.
                     UV_THREADPOOL_SIZE: `${NATIVE_THREAD_POOL_SIZE}`,
-                    PATH: `${mpvRuntimeDirectory}${path.delimiter}${process.env.PATH ?? ""}`,
                 },
                 stdio: "pipe",
             },

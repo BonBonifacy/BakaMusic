@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const os = require("node:os");
+const { prunePackagedRuntime } = require("./build-plugin-runtime.cjs");
 
 const {
     createExternalRuntimePlugin,
@@ -23,13 +25,6 @@ async function verifyManifestUpdaters(projectRoot) {
         vm.runInContext(source, context);
         return context;
     };
-    const runtime = loadUpdater("update-media-runtime-manifest.cjs");
-    const pinnedUrl = "https://github.com/Zencok/mpv-libre-runtime/releases/download/"
-        + "runtime-mpv-2a4eb8067c-librempeg-9c00336e26-fb08030026/runtime-manifest-v1.json";
-    assert.equal(await runtime.resolveManifestUrl(), pinnedUrl);
-    runtime.process.argv.push("--manifest-url=https://github.com/explicit/runtime-manifest-v1.json");
-    assert.equal(await runtime.resolveManifestUrl(), "https://github.com/explicit/runtime-manifest-v1.json");
-
     const nativeManifestPath = path.join(scriptsRoot, "native-modules-manifest.json");
     let stored = fs.readFileSync(nativeManifestPath, "utf8");
     const original = JSON.parse(stored);
@@ -65,6 +60,46 @@ async function verifyManifestUpdaters(projectRoot) {
 async function main() {
     const projectRoot = path.join(__dirname, "..");
     await verifyManifestUpdaters(projectRoot);
+    const metadata = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
+    assert.match(metadata.dependencies.koffi, /3\.1\.2/);
+    assert.equal(metadata.dependencies["hls.js"], "1.6.16");
+    for (const [name, command] of Object.entries(metadata.scripts)) {
+        assert.doesNotMatch(name, /^runtime:/);
+        assert.doesNotMatch(command, /runtime:install|install-media-runtimes/);
+    }
+    for (const removed of ["scripts/install-media-runtimes.cjs", "scripts/update-media-runtime-manifest.cjs", "scripts/media-runtime-manifest.json", ".github/workflows/runtime-update.yml"]) {
+        assert.equal(fs.existsSync(path.join(projectRoot, removed)), false);
+    }
+    const mainConfig = fs.readFileSync(path.join(projectRoot, "config/webpack.main.config.ts"), "utf8");
+    assert.doesNotMatch(mainConfig, /native_playback_host|native_video_render_worker/);
+    const nativeManifest = JSON.parse(fs.readFileSync(path.join(projectRoot, "scripts/native-modules-manifest.json"), "utf8"));
+    assert.equal(nativeManifest.modules.includes("transcode"), false);
+    // Exercise the actual staged-resource pruner, including a non-target
+    // native prebuilt tree. Workspace generated assets must remain untouched.
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "baka-staging-"));
+    try {
+        const stagedRes = path.join(temporary, "resources", "res");
+        const runtime = path.join(stagedRes, ".service", "plugin-v2", "win32-x64");
+        fs.mkdirSync(runtime, { recursive: true });
+        fs.writeFileSync(path.join(runtime, "runtime.json"), JSON.stringify({ platform: "win32", arch: "x64", runtime: "rust-quickjs-v2" }));
+        fs.writeFileSync(path.join(runtime, "baka-plugin-runtime.exe"), "fixture");
+        for (const directory of [".runtime/mpv/win32-x64", ".service/native", ".service/native/prebuilt/linux-x64", ".service/plugin-v2/darwin-arm64"]) {
+            fs.mkdirSync(path.join(stagedRes, directory), { recursive: true });
+        }
+        for (const relative of [".runtime/mpv/win32-x64/libmpv-2.dll", ".service/native/transcode.node", ".service/native/prebuilt/linux-x64/transcode.node", ".service/native/taglib.node"]) {
+            fs.writeFileSync(path.join(stagedRes, relative), "fixture");
+        }
+        await prunePackagedRuntime(temporary, "win32", "x64");
+        assert.equal(fs.existsSync(path.join(stagedRes, ".runtime/mpv")), false);
+        assert.equal(fs.existsSync(path.join(stagedRes, ".service/native/transcode.node")), false);
+        assert.equal(fs.existsSync(path.join(stagedRes, ".service/native/prebuilt/linux-x64/transcode.node")), false);
+        assert.equal(fs.existsSync(path.join(stagedRes, ".service/native/taglib.node")), true);
+        assert.equal(fs.existsSync(path.join(runtime, "baka-plugin-runtime.exe")), true);
+        assert.equal(fs.existsSync(path.join(stagedRes, ".service/plugin-v2/darwin-arm64")), false);
+    } finally {
+        assert.equal(path.dirname(temporary), os.tmpdir());
+        fs.rmSync(temporary, { recursive: true, force: true });
+    }
     const plugin = createExternalRuntimePlugin([
         "sharp",
         "get-windows",
@@ -135,10 +170,7 @@ async function main() {
     assert.equal(ignore("/node_modules/@particle/dbus-next/index.js"), false);
     assert.equal(ignore("/node_modules/event-stream/index.js"), false);
     assert.equal(ignore("/node_modules/xml2js/lib/parser.js"), false);
-    assert.equal(
-        ignore("/node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node"),
-        process.platform === "win32" && process.arch === "x64" ? false : true,
-    );
+
 
     for (const packageName of [
         "https-proxy-agent",

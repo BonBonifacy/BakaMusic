@@ -32,11 +32,6 @@ interface _IAppConfig {
     "playMusic.audioOutputDevice": MediaDeviceInfo | null;
     /** 设备变化时 */
     "playMusic.whenDeviceRemoved": "pause" | "play";
-    /**
-     * [win32 only] WASAPI 独占模式。
-     * 开启后由 libmpv 以 audio-exclusive 占用输出设备，可降低系统混音干扰与延迟。
-     */
-    "playMusic.wasapiExclusive": boolean;
 
     /** [darwin only] 显示状态栏歌词 */
     "lyric.enableStatusBarLyric": boolean;
@@ -133,8 +128,8 @@ interface _IAppConfig {
      * AC-4 等杜比/环绕编码一律保持原容器不动。
      */
     "download.transcodeMode": "off" | "auto";
-    /** 自动转码输出 MP3 时的 LAME 码率，`v0` 为 VBR */
-    "download.transcodeMp3Bitrate": "192k" | "256k" | "320k" | "v0";
+    /** MP3 constant bitrate used for automatic download conversion. */
+    "download.transcodeMp3Bitrate": "192k" | "256k" | "320k";
 
     /** 是否自动升级插件 */
     "plugin.autoUpdatePlugin": boolean;

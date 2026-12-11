@@ -19,15 +19,15 @@ BakaMusic is a cross-platform desktop music player built with Electron, React an
 ## Features
 
 - **Two player layouts**: Switch between an immersive record-style player and an AMLL-style two-column layout, with animated backgrounds, word-by-word lyrics, fullscreen mode and complete playback controls.
-- **Native playback engine**: Audio and music videos use `libmpv + LibreMPEG`, supporting a wide range of local audio and video formats, remote HTTP streams, HLS, custom request headers and multiple quality levels.
-- **Dolby and HDR support**: Recognizes spatial audio quality levels such as Dolby Atmos, surround media including AC-4/AC-3, and Dolby Vision/HDR10 music videos with native rendering.
+- **Chromium playback with Rust decoding**: Chromium outputs audio and music videos; Rust supplies supplementary audio decoding. Supports local media, HTTP/HTTPS streams, custom request headers and multiple quality levels.
+- **Format-aware playback**: Rust supplies E-AC-3, AC-4 and AV3A decoding to PCM. Dolby Vision Profile 5/8 in supported MP4 files uses hardware HEVC decoding and GPU tone mapping to SDR. Other video compatibility depends on Chromium and the operating system. Dolby bitstream passthrough, exclusive audio output and DTS decoding are not available.
 - **Music videos on every platform**: Playback, audio/video switching, speed controls, fullscreen mode and downloads on Windows, macOS and Linux. Media state integrates with Windows SMTC, macOS MediaPlayer and Linux MPRIS2.
 - **V2 plugins**: Providers supply search, playlists, charts, lyrics, music videos, downloads and recognition through declared capabilities. Compatible resolvers can be explicitly bound to providers for playback. Existing LX scripts, including obfuscated scripts, remain importable without rewriting; select LX explicitly when automatic detection cannot identify the format. Legacy Baka/MusicFree plugins are retired.
 - **Rich lyrics**: Supports TTML, LRC, YRC, QRC and ESLRC, with word timing, translations, romanization, Ruby annotations and backing vocals, plus desktop lyrics and mini mode.
 - **Local library and downloads**: Scan local media; browse by album, artist or folder; manage playlists and download tasks; write tags and artwork; schedule playback to stop; optionally transcode after downloading.
 - **Personalization and data**: Glass and flat interfaces, automatic system light/dark themes, V2 theme packs, playlists, listening statistics, WebDAV backups, and English, Simplified Chinese and Traditional Chinese interfaces.
 
-> Dolby Vision, HDR10 and Dolby Atmos capabilities depend on the media source, operating system, display/audio equipment and driver support.
+> Dolby Vision playback requires an available platform HEVC decoder and compatible GPU; its native path displays SDR. HDR presentation through Chromium depends on the operating system, display and drivers. A spatial-audio quality label does not guarantee spatial output.
 
 ## Screenshots
 
@@ -71,12 +71,7 @@ Get official builds from [GitHub Releases](https://github.com/Zencok/BakaMusic/r
 | macOS x64, arm64 | DMG |
 | Linux amd64, arm64 | DEB / AppImage |
 
-Official packages include the libmpv media runtime for their platform. No separate decoder installation is required.
-
-The media runtime is pinned to `runtime-mpv-2a4eb8067c-librempeg-9c00336e26-fb08030026`.
-Platform archives and manifests use immutable release URLs and SHA-256 verification.
-`npm run runtime:update-manifest` refreshes this pinned release by default; upgrading requires an explicit `--manifest-url`.
-When native manifest contents are unchanged, the updater leaves `updatedAt` intact and does not create an empty update PR.
+The application includes Chromium and a Rust audio decoder. No separate media player installation is required.
 
 ## Plugins and themes
 
@@ -131,7 +126,7 @@ src/renderer/           Main-window React application
 src/renderer-lrc/       Desktop lyrics window
 src/renderer-minimode/  Mini-mode window
 src/shared/             Cross-process contracts and shared modules
-plugin-runtime/         Standalone Rust QuickJS V2 plugin service
+src/rust/               Rust workspace for plugin execution, media decoding and conversion
 src/webworkers/         utilityProcess download and file tasks
 src/amll-core/          Complete AMLL upstream synchronization area
 res/                    Languages, services and runtime resources

@@ -239,7 +239,8 @@ class CdpSession {
                 // this known deprecation once when real loopback is exercised.
                 if (message.params.entry.level === "warning"
                     && message.params.entry.text === "The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet)") return;
-                this.errors.push(message.params.entry.text);
+                this.errors.push(message.params.entry.text + (message.params.entry.url ? ` (${message.params.entry.url})` : "")
+                    + ` [${this.currentLabel}]`);
             }
         });
         await new Promise((resolve, reject) => {
@@ -275,6 +276,7 @@ class CdpSession {
     }
 
     async evaluate(expression, label = "anonymous") {
+        this.currentLabel = label;
         let result;
         try {
             result = await this.send("Runtime.evaluate", {
@@ -354,12 +356,31 @@ async function run() {
     let webdavDirectoryExists = false;
     let webdavBackupData = null;
     let recognitionSmoke;
+    let videoSmokeData;
+    const doviFixture = process.env.BAKA_DOVI_FIXTURE;
+    const av3aFixture = process.env.BAKA_AV3A_FIXTURE;
     const resourceServer = http.createServer((request, response) => {
         if (recognitionSmoke?.handle(request, response)) return;
+        if (request.url === "/native-dovi.mp4" && doviFixture) {
+            const size = fs.statSync(doviFixture).size;
+            const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+            const start = range ? Number(range[1]) : 0;
+            const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+            if (start > end || start >= size) { response.writeHead(416); response.end(); return; }
+            response.writeHead(range ? 206 : 200, { "Content-Type": "video/mp4", "Accept-Ranges": "bytes",
+                "Content-Length": String(end - start + 1), ...(range ? { "Content-Range": `bytes ${start}-${end}/${size}` } : {}) });
+            if (request.method === "HEAD") response.end();
+            else {
+                const stream = fs.createReadStream(doviFixture, { start, end });
+                response.on("close", () => stream.destroy());
+                stream.pipe(response);
+            }
+            return;
+        }
         if (request.url === "/native-audio.wav") {
-            if (request.headers["x-bakamusic-smoke"] !== "libmpv") {
+            if (request.headers["x-bakamusic-smoke"] !== "chromium") {
                 response.writeHead(403);
-                response.end("Missing native playback header");
+                response.end("Missing playback forwarding header");
                 return;
             }
             const audio = createSilentWav();
@@ -371,14 +392,14 @@ async function run() {
             response.end(audio);
             return;
         }
-        if (request.url === "/native-video.wav") {
-            const audio = createSilentWav(120);
+        if (request.url === "/native-video.webm") {
+            if (!videoSmokeData) { response.writeHead(503); response.end(); return; }
             response.writeHead(200, {
                 "Accept-Ranges": "bytes",
-                "Content-Length": String(audio.length),
-                "Content-Type": "audio/wav",
+                "Content-Length": String(videoSmokeData.length),
+                "Content-Type": "video/webm",
             });
-            response.end(audio);
+            response.end(videoSmokeData);
             return;
         }
         if (request.url?.startsWith("/lx-audio/")) {
@@ -520,7 +541,7 @@ search:async(r,sdk)=>{
     if(await sdk.storage.get("package-smoke")!=="ok")throw new Error("storage roundtrip failed");
     if([typeof require,typeof process,typeof Buffer].some(v=>v!=="undefined"))throw new Error("ambient Node global");
     return {items:[],nextCursor:null};
-},entities:{get:r=>r.entity},media:{prepare:r=>({entity:r.entity,context:{prepared:true,protocol:"lx",source:"tx",musicInfo:{songmid:r.entity.id}}}),resolve:r=>({url:${JSON.stringify(`${resourceOrigin}/native-audio.wav`)},quality:r.quality}),video:r=>({url:${JSON.stringify(`${resourceOrigin}/native-video.wav`)},videoQuality:r.quality||"720p",width:1280,height:720})}}};`);
+},entities:{get:r=>r.entity},media:{prepare:r=>({entity:r.entity,context:{prepared:true,protocol:"lx",source:"tx",musicInfo:{songmid:r.entity.id}}}),resolve:r=>({url:${JSON.stringify(`${resourceOrigin}/native-audio.wav`)},quality:r.quality}),video:r=>({url:${JSON.stringify(`${resourceOrigin}/native-video.webm`)},videoQuality:r.quality||"720p",width:1280,height:720})}}};`);
     await writePlugin(resolverId, `// @baka-provider 2
 module.exports={manifest:{apiVersion:2,id:"${resolverId}",kind:"resolver",name:"Package resolver",author:"BakaMusic",version:"1.0.0",sources:["qq.v1"],capabilities:["media.resolve"]},handlers:{media:{resolve:r=>{
 if(!r.context.prepared||r.providerId!=="${providerId}")throw new Error("missing prepare context");
@@ -555,6 +576,8 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
     assert.ok(fs.existsSync(ac4FixturePath), "AC-4 playback fixture is missing");
     const ac4MediaPath = path.join(userDataPath, "native-media-ac4-smoke.ac4");
     await fs.promises.copyFile(ac4FixturePath, ac4MediaPath);
+    const av3aMediaPath = av3aFixture ? path.join(userDataPath, "native-media-av3a-smoke.mp4") : undefined;
+    if (av3aFixture) await fs.promises.copyFile(av3aFixture, av3aMediaPath);
     const localScanPath = path.join(userDataPath, "local-scan-smoke");
     await fs.promises.mkdir(localScanPath, { recursive: true });
     await fs.promises.writeFile(
@@ -596,6 +619,8 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
     const child = spawn(appPath, [
         `--remote-debugging-port=${port}`,
         `--user-data-dir=${userDataPath}`,
+        "--no-proxy-server",
+        ...(smokeAudioOutput === "null" ? ["--mute-audio"] : []),
     ], {
         env: {
             ...process.env,
@@ -856,80 +881,101 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
         })()`, "theme boundary");
         const nativePlaybackState = await mainSession.evaluate(`(async () => {
             const bridge = window["@shared/native-playback"];
-            window["@shared/message-bus/main"].syncAppState({
-                musicItem: {
-                    id: "package-smoke-smtc",
-                    platform: "package-smoke",
-                    title: "BakaMusic SMTC Smoke",
-                    artist: "BakaMusic",
-                    album: "Package Verification",
-                    artwork: ${JSON.stringify(`${resourceOrigin}/pixel.png`)},
-                },
-            });
-            const initialCapabilities = await bridge.getCapabilities();
+            const capabilities = await bridge.getCapabilities();
             const sources = [
-                ["wav", ${JSON.stringify(localMediaPath)}, false],
-                ["alac", ${JSON.stringify(alacMediaPath)}, false],
-                ["dsf", ${JSON.stringify(dsfMediaPath)}, false],
-                ["ac4", ${JSON.stringify(ac4MediaPath)}, false],
-                ["remote", ${JSON.stringify(`${resourceOrigin}/native-audio.wav`)}, true],
+                ["wav", ${JSON.stringify(localMediaPath)}, false, false],
+                ["alac", ${JSON.stringify(alacMediaPath)}, false, true],
+                ["dsf", ${JSON.stringify(dsfMediaPath)}, false, true],
+                ["ac4", ${JSON.stringify(ac4MediaPath)}, false, true],
+                ["remote", ${JSON.stringify(`${resourceOrigin}/native-audio.wav`)}, true, false],
             ];
             const results = {};
-            for (const [name, source, isRemote] of sources) {
+            const modes = {};
+            for (const [name, source, isRemote, decode] of sources) {
                 const sourceId = "package-smoke-" + name;
-                const mediaUrl = isRemote
-                    ? source
-                    : window["@shared/utils"].fs.addFileScheme(source);
-                let lastSnapshot;
-                const reachedPlaying = new Promise((resolve) => {
-                    const timer = setTimeout(() => {
-                        cleanup();
-                        resolve({ error: "Timed out waiting for playback progress", sourceId, lastSnapshot });
-                    }, 15_000);
-                    const cleanup = bridge.onSnapshot((snapshot) => {
-                        if (snapshot.sourceId !== sourceId) return;
-                        lastSnapshot = snapshot;
-                        if ((snapshot.state === "playing" && snapshot.currentTime > 0)
-                            || (snapshot.ended && snapshot.duration > 0)) {
-                            clearTimeout(timer);
-                            cleanup();
-                            resolve(true);
-                        } else if (snapshot.state === "error") {
-                            clearTimeout(timer);
-                            cleanup();
-                            resolve(snapshot);
-                        }
+                const media = new Audio();
+                media.muted = true;
+                try {
+                    const prepared = await bridge.prepareSource({
+                        sourceId,
+                        url: isRemote ? source : window["@shared/utils"].fs.addFileScheme(source),
+                        decode,
+                        ...(isRemote ? { headers: { "x-bakamusic-smoke": "chromium" } } : {}),
                     });
-                });
-                await bridge.command({
-                    operation: "load",
-                    sourceId,
-                    url: mediaUrl,
-                    ...(isRemote ? {
-                        headers: { "x-bakamusic-smoke": "libmpv" },
-                    } : {}),
-                });
-                await bridge.command({ operation: "volume", sourceId, volume: 0 });
-                if (name === "wav") {
-                    await bridge.command({ operation: "pitch", sourceId, semitones: 1 });
-                }
-                await bridge.command({ operation: "play", sourceId });
-                results[name] = await reachedPlaying;
-                await bridge.command({ operation: "stop", sourceId });
-                if (results[name] !== true) {
-                    throw new Error("Native playback failed: " + JSON.stringify(results[name]));
+                    modes[name] = prepared.mode;
+                    const advanced = new Promise((resolve, reject) => {
+                        const timer = setTimeout(() => reject(new Error(name + ": no Chromium playback progress")), 15000);
+                        const progress = () => {
+                            if (media.currentTime > 0) { clearTimeout(timer); resolve(true); }
+                        };
+                        media.addEventListener("timeupdate", progress);
+                        media.addEventListener("ended", progress);
+                        media.addEventListener("error", () => {
+                            clearTimeout(timer);
+                            reject(new Error(name + ": " + (media.error?.message || "media decode failed")));
+                        }, { once: true });
+                    });
+                    media.src = prepared.url;
+                    [, results[name]] = await Promise.all([media.play(), advanced]);
+                    await bridge.publishSnapshot({ sourceId, state: "playing", currentTime: media.currentTime,
+                        duration: Number.isFinite(media.duration) ? media.duration : 0, volume: 0, speed: 1 });
+                    await bridge.publishSnapshot({ sourceId, state: "none", currentTime: 0, duration: 0, volume: 0, speed: 1 });
+                } finally {
+                    media.pause();
+                    const emptied = new Promise((resolve) => media.addEventListener("emptied", resolve, { once: true }));
+                    media.removeAttribute("src");
+                    media.load();
+                    await emptied;
+                    await bridge.releaseSource(sourceId);
                 }
             }
-            return {
-                available: initialCapabilities.available,
-                systemMediaControls: initialCapabilities.systemMediaControls,
-                clientApiVersion: initialCapabilities.clientApiVersion,
-                mediaBackend: initialCapabilities.mediaBackend,
-                engine: initialCapabilities.engine,
-                httpsSupported: ["https", "tls"].every((protocol) => initialCapabilities.protocols?.includes(protocol)),
-                playing: results,
-            };
-        })()`, "libmpv + LibreMPEG AC-4 playback boundary");
+            return { available: capabilities.available, engine: capabilities.engine,
+                rustDecoderAvailable: capabilities.rustDecoderAvailable, playing: results, modes };
+        })()`, "Chromium output and Rust PCM decoding boundary");
+        let advancedAudioState;
+        if (av3aMediaPath) {
+            advancedAudioState = await mainSession.evaluate(`(async () => {
+                const bridge = window["@shared/native-playback"];
+                const media = new Audio(); media.muted = true;
+                const sourceId = "package-av3a-714";
+                try {
+                    const prepared = await bridge.prepareSource({sourceId, url: window["@shared/utils"].fs.addFileScheme(${JSON.stringify(av3aMediaPath)}), decode: true});
+                    media.src = prepared.url;
+                    const progressed = new Promise((resolve, reject) => {
+                        const timer = setTimeout(() => reject(new Error("AV3A Chromium playback timed out")), 15000);
+                        const progress = () => { if (media.currentTime > 0) { clearTimeout(timer); resolve(true); } };
+                        media.addEventListener("timeupdate", progress); media.addEventListener("ended", progress);
+                        media.onerror = () => { clearTimeout(timer); reject(new Error(media.error?.message || "AV3A PCM output failed")); };
+                    });
+                    await Promise.all([media.play(), progressed]);
+                    return {mode: prepared.mode, progressed: true};
+                } finally { media.pause(); media.removeAttribute("src"); media.load(); await bridge.releaseSource(sourceId); }
+            })()`, "AV3A 7.1.4 Rust-to-Chromium playback");
+            assert.deepEqual(advancedAudioState, {mode: "rust", progressed: true});
+        }
+        // Generate an actual VP8 video in Chromium so the MV smoke verifies
+        // decoded video dimensions instead of presenting an audio-only file.
+        const videoBase64 = await mainSession.evaluate(`(async () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = 64; canvas.height = 64;
+            const context = canvas.getContext("2d");
+            const stream = canvas.captureStream(10);
+            const recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp8" });
+            const chunks = [];
+            recorder.ondataavailable = (event) => chunks.push(event.data);
+            const done = new Promise((resolve) => { recorder.onstop = resolve; });
+            recorder.start();
+            for (let frame = 0; frame < 12; frame++) {
+                context.fillStyle = frame % 2 ? "#20c060" : "#e04040";
+                context.fillRect(0, 0, 64, 64);
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            recorder.stop(); await done;
+            stream.getTracks().forEach((track) => track.stop());
+            const bytes = new Uint8Array(await new Blob(chunks, { type: "video/webm" }).arrayBuffer());
+            return btoa(String.fromCharCode(...bytes));
+        })()`, "Chromium video fixture generation");
+        videoSmokeData = Buffer.from(videoBase64, "base64");
         const remoteArtworkCors = await mainSession.evaluate(`(async () => {
             const image = new Image();
             image.crossOrigin = "anonymous";
@@ -1001,7 +1047,7 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
             legacyPathBridgeType: "undefined",
             nodeRuntimeBridge: "function",
             nativeProbeBridge: "undefined",
-            nativeCommandBridge: "function",
+            nativeCommandBridge: "undefined",
             dlnaDiscoverBridge: "function",
             dlnaCommandBridge: "function",
             backupWriteBridge: "function",
@@ -1009,18 +1055,10 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
             trashFileBridge: "function",
             nativePlaybackState: {
                 available: true,
-                systemMediaControls: process.platform === "win32",
-                clientApiVersion: "2.5",
-                mediaBackend: "librempeg",
-                engine: "libmpv",
-                httpsSupported: true,
-                playing: {
-                    wav: true,
-                    alac: true,
-                    dsf: true,
-                    ac4: true,
-                    remote: true,
-                },
+                engine: "chromium-rust",
+                rustDecoderAvailable: true,
+                playing: { wav: true, alac: true, dsf: true, ac4: true, remote: true },
+                modes: { wav: "chromium", alac: "rust", dsf: "rust", ac4: "rust", remote: "chromium" },
             },
             pluginResult: { items: [], nextCursor: null },
             v2PluginState: {
@@ -1086,8 +1124,8 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
                 const player = document.querySelector(".modal--mv-player");
                 return {
                     playerRendered: Boolean(player),
-                    nativeSurfaceVisible:
-                        player?.getAttribute("data-native-surface-visible") === "true",
+                    videoDecoded: Boolean(document.querySelector("video")?.videoWidth > 0
+                        && document.querySelector("video")?.currentTime > 0),
                     title: document.querySelector(".mv-player-heading strong")?.textContent || "",
                     videoCommandBridge: typeof nativePlayback?.videoCommand,
                     videoFrameBridge: typeof nativePlayback?.onVideoFrame,
@@ -1098,20 +1136,55 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
                     pluginInstallBridge: typeof pluginManager?.installPluginFromLocal,
                 };
             })()`);
-            return state.playerRendered && state.nativeSurfaceVisible ? state : null;
+            return state.playerRendered && state.videoDecoded ? state : null;
         }, 30_000);
         assert.deepEqual(mvPlaybackState, {
             playerRendered: true,
-            nativeSurfaceVisible: true,
+            videoDecoded: true,
             title: "BakaMusic MV Package Smoke",
-            videoCommandBridge: "function",
-            videoFrameBridge: "function",
-            videoFrameAckBridge: "function",
+            videoCommandBridge: "undefined",
+            videoFrameBridge: "undefined",
+            videoFrameAckBridge: "undefined",
             audioCommandBridge: "undefined",
             capabilitiesBridge: "undefined",
             pluginCallBridge: "function",
             pluginInstallBridge: "undefined",
         });
+        let nativeDoviState;
+        if (doviFixture) {
+            nativeDoviState = await mvSession.evaluate(`(async () => {
+                const bridge = window["@shared/native-playback"];
+                const sourceId = "package-native-dovi";
+                const prepared = await bridge.prepareVideo({sourceId,url:${JSON.stringify(`${resourceOrigin}/native-dovi.mp4`)}});
+                if (prepared.mode !== "native") throw new Error("Dolby Vision fixture did not select native rendering");
+                try {
+                    let last = 0;
+                    const frames = [];
+                    for (const revision of [1,2]) {
+                        await bridge.updateVideoClock({sourceId,currentTime:revision-1,playing:false,speed:1,revision,serial:revision,visible:true});
+                        let response;
+                        const deadline = Date.now()+15000;
+                        do {
+                            if(Date.now()>deadline)throw new Error("Native Dolby Vision frame timed out");
+                            response=await fetch(prepared.frameUrl+"?after="+last);
+                            if(response.status===204)continue;
+                            if(!response.ok)throw new Error("Native Dolby Vision: "+await response.text());
+                            last=Number(response.headers.get("X-Baka-Frame-Id"));
+                        } while(response.status===204 || Number(response.headers.get("X-Baka-Revision"))!==revision);
+                        const width=Number(response.headers.get("X-Baka-Width")),height=Number(response.headers.get("X-Baka-Height"));
+                        const bytes=await response.arrayBuffer();
+                        if(bytes.byteLength!==width*height*4)throw new Error("Invalid Dolby Vision frame size");
+                        const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+                        const context=canvas.getContext("2d");
+                        context.putImageData(new ImageData(new Uint8ClampedArray(bytes),width,height),0,0);
+                        if(context.getImageData(0,0,1,1).data[3]!==255)throw new Error("Invalid native frame alpha");
+                        frames.push({revision,width,height});
+                    }
+                    return {mode:prepared.mode,output:prepared.outputDynamicRange,frames};
+                } finally { await bridge.releaseVideo(sourceId); }
+            })()`, "Packaged hardware Dolby Vision and seek frame transport");
+            assert.equal(nativeDoviState.mode,"native");assert.equal(nativeDoviState.output,"sdr");assert.equal(nativeDoviState.frames.length,2);
+        }
         const videoControls = await mainSession.evaluate(
             `window["@shared/native-playback"].getCapabilities()`,
             "video media controls during MV",
@@ -1203,6 +1276,8 @@ lx.send(lx.EVENT_NAMES.inited,{sources:{tx:{type:'music',actions:["musicUrl"],qu
             pluginMigrationUI,
             dlnaClosed,
             mvPlaybackState,
+            advancedAudioState,
+            nativeDoviState,
             serviceStates,
             runtimeErrors,
         }, null, 2));

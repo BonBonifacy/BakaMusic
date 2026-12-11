@@ -21,7 +21,7 @@ const requiredTargets = [
     "linux-x64",
     "linux-arm64",
 ];
-const requiredModules = ["qmc2", "ence", "taglib", "transcode", "smtc"];
+const requiredModules = ["qmc2", "ence", "taglib", "smtc"];
 
 function assert(condition, message) {
     if (!condition) {
@@ -239,7 +239,10 @@ async function main() {
         sourceCommit: value.sourceCommit || null,
         license: value.license,
         platforms: Object.fromEntries(
-            requiredTargets.map((target) => [target, value.platforms[target]]),
+            requiredTargets.map((target) => [target, {
+                ...value.platforms[target],
+                modules: Object.fromEntries(requiredModules.map((name) => [name, value.platforms[target].modules[name]])),
+            }]),
         ),
         generatedAt: value.generatedAt,
         devPrebuilt: annotations.devPrebuilt,

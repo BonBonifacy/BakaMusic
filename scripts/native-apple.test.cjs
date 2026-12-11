@@ -23,7 +23,7 @@ function boxes(bytes) {
 }
 const find = (bytes, kind) => { const b = boxes(bytes).find((b) => b.kind === kind); assert.ok(b, kind); return b; };
 function fixture() {
-    const original = fs.readFileSync(path.join(__dirname, "../plugin-runtime/rust/crates/baka-proxy/tests/fixtures/alac/tone-aac.m4a"));
+    const original = fs.readFileSync(path.join(__dirname, "../src/rust/crates/baka-proxy/tests/fixtures/alac/tone-aac.m4a"));
     const track = find(find(original, "moov").body, "trak");
     const trackId = find(track.body, "tkhd").body.readUInt32BE(12);
     function protectedBox(box) {

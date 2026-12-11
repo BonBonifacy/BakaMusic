@@ -400,11 +400,11 @@ async function run() {
     );
 
     const nativeControllerSource = readSource(
-        "src/renderer/core/track-player/controller/libmpv-audio-controller.ts",
+        "src/renderer/core/track-player/controller/audio-controller.ts",
     );
-    assert.match(nativeControllerSource, /operation: "load"/);
-    assert.match(nativeControllerSource, /normalizeHeaders/);
-    assert.doesNotMatch(nativeControllerSource, /HTMLAudioElement|hls\.js|AudioContext/);
+    assert.match(nativeControllerSource, /nativePlayback\.prepareSource/);
+    assert.match(nativeControllerSource, /headers\[name\] = trackSource\.userAgent/);
+    assert.match(nativeControllerSource, /nativePlayback\.releaseSource/);
 
     for (const servicePath of [
         "res/.service/mflac-proxy.cjs",

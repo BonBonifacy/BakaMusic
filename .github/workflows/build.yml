@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - name: Install native plugin Rust toolchain
         run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Verify Rust audio decoding
+        run: npm run test:audio-runtime
       - name: Verify native plugin runtime
         run: npm run test:plugin-runtime
       - name: Type check
@@ -94,6 +96,8 @@ jobs:
       - run: npm ci
       - name: Install native plugin Rust toolchain
         run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Verify Rust audio decoding on target platform
+        run: npm run test:audio-runtime
       - name: Verify native plugin runtime on target platform
         run: npm run test:plugin-runtime
       - name: Print build environment
@@ -255,7 +259,7 @@ jobs:
         run: |
           # Runs for both the ad-hoc (no identity) and Developer ID paths:
           # every loose Mach-O under Contents/Resources must carry a valid
-          # signature or macOS SIGKILLs the libmpv utility process.
+          # signature so the app and its helpers launch reliably.
           APP="./out/BakaMusic-darwin-${{ matrix.arch }}/BakaMusic.app"
           test -d "$APP"
           node scripts/sign-macos-bundle.cjs "$APP" --verify

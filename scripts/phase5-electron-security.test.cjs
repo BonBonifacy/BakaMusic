@@ -55,14 +55,15 @@ function testSessionAndNavigationPolicy() {
     assert.doesNotMatch(productionPolicy, /unsafe-eval/);
     assert.match(productionPolicy, /object-src 'none'/);
     assert.match(productionPolicy, /base-uri 'none'/);
-    assert.match(source, /setPermissionCheckHandler\(\(\) => false\)/);
+    assert.match(source, /permission === "speaker-selection"/);
+    assert.match(source, /requester\?\.id === displayMediaOwnerId/);
     assert.match(source, /setPermissionRequestHandler/);
     assert.match(source, /permission === "display-capture"/);
     assert.match(source, /permission === "media"/);
     assert.match(source, /mediaTypes\.length === 0/);
     assert.match(source, /displayMediaOwnerId === requester\.id/);
     assert.match(source, /details\.isMainFrame/);
-    assert.match(source, /callback\(allowDisplayCapture\)/);
+    assert.match(source, /callback\(allowDisplayCapture \|\| allowSpeakerSelection\)/);
     assert.match(source, /setDisplayMediaRequestHandler/);
     assert.match(source, /request\.userGesture/);
     assert.match(source, /frame\.parent !== null/);
@@ -206,7 +207,7 @@ function testBackupBoundary() {
 function testPluginIsolationAndIntegrity() {
     const managerSource = read("src/shared/plugin-manager/main/index.ts");
     const clientSource = read("src/shared/plugin-manager/main/plugin-host-client.ts");
-    const nativeSource = read("plugin-runtime/src/main.rs");
+    const nativeSource = read("src/rust/src/main.rs");
     const webpackSource = read("config/webpack.main.config.ts");
     const deepLinkSource = read("src/main/deep-link/index.ts");
     for (const relative of ["utility/plugin-host.ts", "utility/lx-plugin-host.ts", "utility/pako-compat.ts",
@@ -282,12 +283,17 @@ function testThemeAndNodeRuntimeIsolation() {
     assert.match(nodeRuntime, /this\.watcherState/);
 
     const nativePlayback = read("src/shared/native-playback/main.ts");
-    assert.match(nativePlayback, /utilityProcess\.fork/);
+    assert.match(nativePlayback, /protocol\.handle\(PLAYBACK_STREAM_PROTOCOL/);
     assert.match(nativePlayback, /assertIpcSender\(event, \["main"\]\)/);
-    assert.match(nativePlayback, /parseLocalMediaUrl/);
-    assert.match(nativePlayback, /assertPathAccess/);
-    assert.match(nativePlayback, /MAX_PENDING_REQUESTS/);
-    assert.match(nativePlayback, /MAX_RUNTIME_WORKING_SET_KB/);
+    const broker = read("src/shared/native-playback/source-broker.ts");
+    assert.match(broker, /parseLocalMediaUrl/);
+    assert.match(broker, /assertPathAccess/);
+    assert.match(broker, /realpathSync\.native/);
+    assert.match(broker, /source\.owner === owner/);
+    assert.match(broker, /redirect: "manual"/);
+    const audioRuntime = read("src/common/audio-runtime-client.ts");
+    assert.match(audioRuntime, /this\.pending\.size >= 16/);
+    assert.match(audioRuntime, /shell: false/);
 
     // 封面在 main 进程拉取：URL 必须过 assertUrl，并且按签名嗅探 + 体积上限收口，
     // utility 只接收已经准备好的 base64 数据。
@@ -317,7 +323,7 @@ function testPackagedBoundarySmokeContract() {
     assert.doesNotMatch(smokeSource, /lxPluginState|musicfree\/storage|callPluginMethod/);
     assert.match(smokeSource, /nodeRuntimeBridge: "function"/);
     assert.match(smokeSource, /nativeProbeBridge: "undefined"/);
-    assert.match(smokeSource, /nativeCommandBridge: "function"/);
+    assert.match(smokeSource, /nativeCommandBridge: "undefined"/);
     assert.match(smokeSource, /backupWriteBridge: "function"/);
     assert.match(smokeSource, /backupReadBridge: "function"/);
     assert.match(smokeSource, /trashFileBridge: "function"/);

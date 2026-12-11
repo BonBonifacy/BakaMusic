@@ -1,5 +1,6 @@
 declare namespace IPlugin {
   export interface IMediaSourceResult {
+    audioInfo?: IMusic.IMusicSource["audioInfo"];
     headers?: Record<string, string>;
     /** 兜底播放 */
     url?: string;

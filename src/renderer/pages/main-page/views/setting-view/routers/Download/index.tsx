@@ -407,11 +407,7 @@ export default function Download() {
                             keyPath="download.transcodeMp3Bitrate"
                             options={[...DOWNLOAD_MP3_BITRATES]}
                             label={t("settings.download.transcode_mp3_bitrate")}
-                            renderItem={(item) =>
-                                item === "v0"
-                                    ? t("settings.download.transcode_mp3_bitrate_v0")
-                                    : item
-                            }
+                            renderItem={(item) => item}
                         ></ListBoxSettingItem>
                     </>
                 ) : null}

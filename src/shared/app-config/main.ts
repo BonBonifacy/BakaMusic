@@ -43,7 +43,6 @@ const rendererWritableConfigKeys = new Set<keyof IAppConfig>([
     "playMusic.sourcePriority",
     "playMusic.audioOutputDevice",
     "playMusic.whenDeviceRemoved",
-    "playMusic.wasapiExclusive",
     "lyric.enableStatusBarLyric",
     "lyric.enableDesktopLyric",
     "lyric.lockLyric",
@@ -110,7 +109,6 @@ const booleanConfigKeys = new Set<keyof IAppConfig>([
     "normal.detailAutoHideMusicBar",
     "normal.classicAmllPlaybackDetail",
     "playMusic.caseSensitiveInSearch",
-    "playMusic.wasapiExclusive",
     "lyric.enableStatusBarLyric",
     "lyric.enableDesktopLyric",
     "lyric.lockLyric",
@@ -148,7 +146,7 @@ const enumConfigValues = new Map<keyof IAppConfig, ReadonlySet<string>>([
     ["download.lyricFileFormat", new Set(["lrc", "txt"])],
     ["download.fileNamingType", new Set(["preset", "custom"])],
     ["download.transcodeMode", new Set(["off", "auto"])],
-    ["download.transcodeMp3Bitrate", new Set(["192k", "256k", "320k", "v0"])],
+    ["download.transcodeMp3Bitrate", new Set(["192k", "256k", "320k"])],
     ["download.fileNamingPreset", new Set([
         "title-artist",
         "artist-title",
@@ -676,6 +674,10 @@ class AppConfig {
                 ..._defaultAppConfig,
                 ...this.config,
             };
+            delete (this.config as unknown as Record<string, unknown>)["playMusic.wasapiExclusive"];
+            if ((this.config as unknown as Record<string, unknown>)["download.transcodeMp3Bitrate"] === "v0") {
+                this.config["download.transcodeMp3Bitrate"] = "320k";
+            }
         } catch (e) {
             const error = toError(e) as NodeJS.ErrnoException;
             if (e instanceof SyntaxError || error.code === "EISDIR") {

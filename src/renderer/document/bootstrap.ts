@@ -55,7 +55,7 @@ export default async function () {
     dropHandler();
     clearDefaultBehavior();
     setupCommandAndEvents();
-    // 音频设备移除策略由 TrackPlayer 基于 libmpv 的设备列表处理：
+    // 音频设备移除策略由 TrackPlayer 基于 Chromium 的设备列表处理：
     // Chromium 在未授权媒体权限时只暴露每类一个占位设备，数量比较永远不会变化。
     await Downloader.setupDownloader();
     // 本地服务

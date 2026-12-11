@@ -36,8 +36,10 @@ async function run() {
     );
     const entries = listPackage(path.join(resourcesPath, "app.asar"))
         .map((entry) => entry.replaceAll("\\", "/"));
-    assert.ok(entries.includes("/.webpack/main/native_video_render_worker.js"),
-        "packaged software video render worker is missing");
+    assert.equal(entries.includes("/.webpack/main/native_video_render_worker.js"), false,
+        "retired native video render worker must not be packaged");
+    assert.equal(entries.includes("/.webpack/main/native_playback_host.js"), false,
+        "retired native playback host must not be packaged");
     if (platform === "linux") {
         const asarEntries = new Set(listPackage(
             path.join(resourcesPath, "app.asar"),
@@ -58,29 +60,10 @@ async function run() {
         "res",
         ".runtime",
     );
-    const platformRuntimeKey = `${platform}-${arch}`;
-    const mpvRoot = path.join(mediaRuntimeRoot, "mpv", platformRuntimeKey);
-    const libraryPath = platform === "win32"
-        ? "libmpv-2.dll"
-        : platform === "darwin"
-            ? path.join("lib", "libmpv.2.dylib")
-            : path.join("lib", "libmpv.so.2");
-    for (const relativePath of [
-        libraryPath,
-        "runtime.json",
-    ]) {
-        assert.ok(
-            fs.existsSync(path.join(mpvRoot, relativePath)),
-            `packaged libmpv runtime entry is missing: ${relativePath}`,
-        );
-    }
-    const mpvManifest = JSON.parse(fs.readFileSync(
-        path.join(mpvRoot, "runtime.json"),
-        "utf8",
-    ));
-    assert.equal(mpvManifest.engine, "libmpv");
-    assert.equal(mpvManifest.mediaBackend, "librempeg");
-    assert.ok(mpvManifest.decoders.includes("ac4"));
+    assert.equal(fs.existsSync(path.join(mediaRuntimeRoot, "mpv")), false, "retired libmpv runtime must not be packaged");
+    const decoderPath = path.join(resourcesPath, "res", ".service", "plugin-v2", `${platform}-${arch}`,
+        platform === "win32" ? "baka-plugin-runtime.exe" : "baka-plugin-runtime");
+    assert.ok(fs.existsSync(decoderPath), "Rust decoder is missing");
 
     const transcodeAddon = path.join(
         resourcesPath,
@@ -89,10 +72,7 @@ async function run() {
         "native",
         "transcode.node",
     );
-    assert.ok(
-        fs.existsSync(transcodeAddon),
-        "packaged native transcode addon is missing",
-    );
+    assert.equal(fs.existsSync(transcodeAddon), false, "retired libmpv transcode addon must not be packaged");
 
     if (platform === "win32" || platform === "darwin") {
         const systemMediaControlsAddon = path.join(

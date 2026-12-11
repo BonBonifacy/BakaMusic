@@ -46,118 +46,10 @@
   }
 }
 
-@mixin native-video-rounded-cutout {
-  clip-path: polygon(
-    evenodd,
-    0 0,
-    100% 0,
-    100% 100%,
-    0 100%,
-    0 0,
-    calc(var(--native-video-left) + var(--native-video-radius)) var(--native-video-top),
-    calc(var(--native-video-left) + var(--native-video-radius-far)) calc(var(--native-video-top) + var(--native-video-radius-near)),
-    calc(var(--native-video-left) + var(--native-video-radius-mid)) calc(var(--native-video-top) + var(--native-video-radius-mid)),
-    calc(var(--native-video-left) + var(--native-video-radius-near)) calc(var(--native-video-top) + var(--native-video-radius-far)),
-    var(--native-video-left) calc(var(--native-video-top) + var(--native-video-radius)),
-    var(--native-video-left) calc(var(--native-video-bottom) - var(--native-video-radius)),
-    calc(var(--native-video-left) + var(--native-video-radius-near)) calc(var(--native-video-bottom) - var(--native-video-radius-far)),
-    calc(var(--native-video-left) + var(--native-video-radius-mid)) calc(var(--native-video-bottom) - var(--native-video-radius-mid)),
-    calc(var(--native-video-left) + var(--native-video-radius-far)) calc(var(--native-video-bottom) - var(--native-video-radius-near)),
-    calc(var(--native-video-left) + var(--native-video-radius)) var(--native-video-bottom),
-    calc(var(--native-video-right) - var(--native-video-radius)) var(--native-video-bottom),
-    calc(var(--native-video-right) - var(--native-video-radius-far)) calc(var(--native-video-bottom) - var(--native-video-radius-near)),
-    calc(var(--native-video-right) - var(--native-video-radius-mid)) calc(var(--native-video-bottom) - var(--native-video-radius-mid)),
-    calc(var(--native-video-right) - var(--native-video-radius-near)) calc(var(--native-video-bottom) - var(--native-video-radius-far)),
-    var(--native-video-right) calc(var(--native-video-bottom) - var(--native-video-radius)),
-    var(--native-video-right) calc(var(--native-video-top) + var(--native-video-radius)),
-    calc(var(--native-video-right) - var(--native-video-radius-near)) calc(var(--native-video-top) + var(--native-video-radius-far)),
-    calc(var(--native-video-right) - var(--native-video-radius-mid)) calc(var(--native-video-top) + var(--native-video-radius-mid)),
-    calc(var(--native-video-right) - var(--native-video-radius-far)) calc(var(--native-video-top) + var(--native-video-radius-near)),
-    calc(var(--native-video-right) - var(--native-video-radius)) var(--native-video-top),
-    calc(var(--native-video-left) + var(--native-video-radius)) var(--native-video-top)
-  );
-}
-
-// On Windows libmpv renders into a real popup HWND immediately below the
-// transparent MV window. Cut a radius-aware hole through the overlay and keep
-// this dialog's Chromium controls above the decoded video.
-html[data-native-video-overlay="true"] {
-  &,
-  & body,
-  & #root {
-    background: transparent !important;
-    background-color: transparent !important;
-  }
-
-  & .app-container {
-    @include native-video-rounded-cutout;
-  }
-
-  & .components--modal-base {
-    background: transparent !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-
-    &::before {
-      content: "";
-      position: absolute;
-      z-index: 0;
-      inset: 0;
-      background: transparent;
-      -webkit-backdrop-filter: blur(1px);
-      backdrop-filter: blur(1px);
-      @include native-video-rounded-cutout;
-      pointer-events: none;
-    }
-  }
-
-  & #components--modal-base-container:has(> .modal--mv-player) {
-    background: transparent !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-
-  & #components--modal-base-container > .modal--mv-player[data-native-surface-visible="true"] {
-    z-index: 1;
-    background: transparent !important;
-    box-shadow: none;
-
-    & .mv-player-backdrop,
-    & .mv-player-scrim {
-      display: none;
-    }
-  }
-}
-
-// The dedicated overlay has the opaque main window beneath it. Dim that surface
-// while loading, then keep the same mask around the native video cutout.
-html[data-mv-overlay-window="true"] {
-  & #components--modal-base-container:has(> .modal--mv-player) {
-    background: rgba(4, 6, 9, 0.5) !important;
-    -webkit-backdrop-filter: blur(6px) saturate(110%) !important;
-    backdrop-filter: blur(6px) saturate(110%) !important;
-  }
-
-  &[data-native-video-overlay="true"] {
-    & #components--modal-base-container:has(> .modal--mv-player) {
-      background: transparent !important;
-      -webkit-backdrop-filter: none !important;
-      backdrop-filter: none !important;
-
-      &::before {
-        background: rgba(4, 6, 9, 0.5);
-      }
-    }
-  }
-}
-
-// Keep the application background at its existing opacity while the player is
-// open. Once the native cutout is active, the pseudo-element above carries the
-// same blur around the video surface without filtering the decoded frames.
-#components--modal-base-container:has(> .modal--mv-player) {
-  background: transparent !important;
-  -webkit-backdrop-filter: blur(1px) !important;
-  backdrop-filter: blur(1px) !important;
+html[data-mv-overlay-window="true"] #components--modal-base-container:has(> .modal--mv-player) {
+  background: rgba(4, 6, 9, 0.5) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(110%) !important;
+  backdrop-filter: blur(6px) saturate(110%) !important;
 }
 
 .mv-player-backdrop,
@@ -193,14 +85,6 @@ html[data-mv-overlay-window="true"] {
 
 .modal--mv-player[data-closing="true"] .mv-player-close-curtain {
   opacity: 1;
-}
-
-#components--modal-base-container > .modal--mv-player[data-native-surface-visible="true"] {
-  & .mv-player-backdrop,
-  & .mv-player-scrim {
-    visibility: hidden;
-    opacity: 0;
-  }
 }
 
 .mv-player-topbar {
@@ -324,12 +208,15 @@ html[data-mv-overlay-window="true"] {
   cursor: default;
 }
 
-.mv-player-native-surface {
+.mv-player-video {
   position: absolute;
   z-index: 1;
   display: block;
   inset: 0;
-  background: transparent;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
   pointer-events: none;
 }
 
@@ -359,7 +246,7 @@ html[data-mv-overlay-window="true"] {
   }
 }
 
-.mv-player-video-canvas {
+.mv-player-video {
   display: block;
   width: 100%;
   height: 100%;
@@ -508,7 +395,7 @@ html[data-mv-overlay-window="true"] {
   cursor: none;
 
   & .mv-player-stage,
-  & .mv-player-native-surface {
+  & .mv-player-video {
     cursor: none;
   }
 

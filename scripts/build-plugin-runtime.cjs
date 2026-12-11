@@ -4,7 +4,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
-const workspace = path.join(root, "plugin-runtime");
+const workspace = path.join(root, "src", "rust");
 
 async function prunePackagedRuntime(buildPath, platform, arch) {
     const runtimePlatform = platform === "mas" ? "darwin" : platform;
@@ -16,6 +16,22 @@ async function prunePackagedRuntime(buildPath, platform, arch) {
         if (bundles.length !== 1) throw new Error("Expected one staged macOS application bundle");
         resources = path.join(buildPath, bundles[0].name, "Contents", "Resources");
     }
+    const stagedRoot = path.resolve(buildPath);
+    if (!path.resolve(resources).startsWith(`${stagedRoot}${path.sep}`)) {
+        throw new Error("Packaged resources must stay inside the staging directory");
+    }
+    // Remove retired engines only from Forge's staged resource copy. Local
+    // generated assets remain available to independent native checkouts.
+    await fs.promises.rm(path.join(resources, "res", ".runtime", "mpv"), { recursive: true, force: true });
+    const pruneTranscode = async (directory) => {
+        if (!fs.existsSync(directory)) return;
+        for (const entry of await fs.promises.readdir(directory, { withFileTypes: true })) {
+            const filename = path.join(directory, entry.name);
+            if (entry.isDirectory()) await pruneTranscode(filename);
+            else if (entry.name === "transcode.node") await fs.promises.rm(filename, { force: true });
+        }
+    };
+    await pruneTranscode(path.join(resources, "res", ".service", "native"));
     const runtimeRoot = path.join(resources, "res", ".service", "plugin-v2");
     const target = `${runtimePlatform}-${arch}`;
     const binary = `baka-plugin-runtime${runtimePlatform === "win32" ? ".exe" : ""}`;
@@ -87,7 +103,7 @@ function main() {
     execute(cargo, args);
     const targetDirectory = process.env.CARGO_TARGET_DIR
         ? path.resolve(workspace, process.env.CARGO_TARGET_DIR)
-        : path.join(workspace, "target");
+        : path.join(root, "artifacts", "rust");
     const binary = `baka-plugin-runtime${platform === "win32" ? ".exe" : ""}`;
     const built = path.join(targetDirectory, target, profile === "dev" ? "debug" : profile, binary);
     const destination = path.join(root, "res", ".service", "plugin-v2", `${platform}-${arch}`);
@@ -99,15 +115,18 @@ function main() {
     }
     if (platform !== "win32") fs.chmodSync(path.join(destination, binary), 0o755);
     const licenseDirectory = path.join(destination, "licenses");
+    if (!fs.existsSync(path.join(workspace, "licenses", "audio"))) {
+        throw new Error("Rust audio decoder license snapshots are missing");
+    }
     fs.mkdirSync(licenseDirectory, { recursive: true });
     fs.cpSync(path.join(workspace, "licenses"), licenseDirectory, { recursive: true });
     for (const [source, filename] of [
-        ["rust/vendor/rquickjs-sys/quickjs/LICENSE", "QuickJS-MIT.txt"],
-        ["rust/crates/baka-core/data/OpenCC-LICENSE", "OpenCC-LICENSE.txt"],
-        ["rust/vendor/temari/LICENSE", "Temari-MIT.txt"],
-        ["rust/crates/baka-proxy/src/apple/KUNYIN_LICENSE", "Apple-HLS-MIT.txt"],
+        ["vendor/rquickjs-sys/quickjs/LICENSE", "QuickJS-MIT.txt"],
+        ["crates/baka-core/data/OpenCC-LICENSE", "OpenCC-LICENSE.txt"],
+        ["vendor/temari/LICENSE", "Temari-MIT.txt"],
+        ["crates/baka-proxy/src/apple/KUNYIN_LICENSE", "Apple-HLS-MIT.txt"],
     ]) fs.copyFileSync(path.join(workspace, source), path.join(licenseDirectory, filename));
-    fs.cpSync(path.join(workspace, "rust/crates/baka-plugin-host/licenses/lyrics"),
+    fs.cpSync(path.join(workspace, "crates/baka-plugin-host/licenses/lyrics"),
         path.join(licenseDirectory, "lyrics"), { recursive: true });
     fs.copyFileSync(path.join(workspace, "UPSTREAM.json"), path.join(destination, "UPSTREAM.json"));
     fs.writeFileSync(path.join(destination, "runtime.json"), JSON.stringify({

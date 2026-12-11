@@ -163,32 +163,41 @@ function testPlaybackBoundaryIntegration() {
 
     const forgeSource = read("forge.config.ts");
     assert.match(forgeSource, /extraResource: \[path\.resolve\(__dirname, "res"\)\]/);
-    assert.match(forgeSource, /createExternalRuntimePlugin\([\s\S]+"koffi"/);
-
-    const runtimePathSource = read("src/shared/native-playback/runtime-path.ts");
-    assert.match(runtimePathSource, /getMpvRuntimeDirectory/);
-    assert.match(runtimePathSource, /libmpv-2\.dll/);
-    assert.match(runtimePathSource, /mediaBackend === "librempeg"/);
-    assert.doesNotMatch(runtimePathSource, /ffmpeg|ffprobe/i);
-
     const nativeMain = read("src/shared/native-playback/main.ts");
-    assert.match(nativeMain, /utilityProcess\.fork/);
-    assert.match(nativeMain, /assertIpcSender\(event, \["main"\]\)/);
-    assert.match(nativeMain, /resolveNativeSource/);
-    assert.match(nativeMain, /resolveManagedMediaProxyUrl/);
-    assert.match(nativeMain, /assertUrl\(/);
-    assert.match(nativeMain, /validateHeaders/);
-    assert.doesNotMatch(nativeMain, /runFfprobe|native-playback\/probe/);
-    assert.match(nativeMain, /MAX_RUNTIME_WORKING_SET_KB/);
+    assert.match(nativeMain, /class ChromiumPlaybackManager/);
+    assert.match(nativeMain, /protocol\.handle\(PLAYBACK_STREAM_PROTOCOL/);
+    assert.match(nativeMain, /assertIpcSender\(event, \["main", "mv"\]\)/);
     assert.match(nativeMain, /systemMediaControls\.setPlaybackSnapshot\(snapshot\)/);
     assert.match(nativeMain, /systemMediaControls\.beginVideo\(/);
     assert.match(nativeMain, /systemMediaControls\.setVideoPlaybackSnapshot\(snapshot\)/);
     assert.match(nativeMain, /systemMediaControls\.endVideo\(\)/);
-    assert.match(nativeMain, /this\.commandVideo\(command\)/);
     assert.match(nativeMain, /messageBus\.sendCommand\("ResumePlayback"\)/);
     assert.match(nativeMain, /messageBus\.sendCommand\("PausePlayback"\)/);
     assert.match(nativeMain, /messageBus\.sendCommand\("SeekPlayback", event\.position\)/);
+    assert.doesNotMatch(nativeMain, /utilityProcess\.fork|libmpv|koffi/);
 
+    const broker = read("src/shared/native-playback/source-broker.ts");
+    assert.match(broker, /resolveManagedMediaProxyUrl/);
+    assert.match(broker, /fs\.realpathSync\.native/);
+    assert.match(broker, /assertPathAccess\(real/);
+    assert.match(broker, /validateMediaHeaders/);
+    assert.match(broker, /resolveLocalMediaByteRange/);
+    assert.match(broker, /Access-Control-Expose-Headers/);
+    assert.match(broker, /audio\.open/);
+    assert.match(broker, /audio\.close/);
+    assert.match(broker, /AbortController/);
+
+    const controller = read("src/renderer/core/track-player/controller/audio-controller.ts");
+    assert.match(controller, /new Audio\(\)/);
+    assert.match(controller, /nativePlayback\.prepareSource/);
+    assert.match(controller, /nativePlayback\.releaseSource/);
+    assert.match(controller, /nativePlayback\.publishSnapshot/);
+    assert.match(controller, /fallbackAttempted/);
+    assert.match(controller, /audioWorklet\.addModule/);
+    assert.match(controller, /preservesPitch = true/);
+    assert.match(controller, /headers\[name\] = trackSource\.userAgent/);
+    assert.equal(fs.existsSync(path.join(projectRoot, "src/renderer/core/track-player/controller/libmpv-audio-controller.ts")), false);
+    assert.equal(fs.existsSync(path.join(projectRoot, "src/shared/native-playback/utility/native-playback-host.ts")), false);
     const systemMediaControls = read(
         "src/shared/native-playback/system-media-controls.ts",
     );
@@ -227,76 +236,6 @@ function testPlaybackBoundaryIntegration() {
 
     const forgeConfig = read("forge.config.ts");
     assert.match(forgeConfig, /appId: "com\.zencok\.bakamusic"/);
-
-    const nativeHost = read(
-        "src/shared/native-playback/utility/native-playback-host.ts",
-    );
-    assert.match(nativeHost, /mpv_create/);
-    assert.match(nativeHost, /mpv_initialize/);
-    assert.match(nativeHost, /mpv_command/);
-    assert.match(nativeHost, /mpv_get_property/);
-    assert.match(nativeHost, /LibreMPEG AC-4 decoder/);
-    assert.match(nativeHost, /runCommand\("loadfile", command\.url, "replace"\)/);
-    assert.match(nativeHost, /http-header-fields/);
-    assert.match(nativeHost, /rubberband=pitch=/);
-    assert.match(nativeHost, /\["autoload-files", "no"\]/);
-    assert.doesNotMatch(nativeHost, /child_process|spawn\(/);
-
-    const runtimeManifest = JSON.parse(read("scripts/media-runtime-manifest.json"));
-    assert.equal(runtimeManifest.mpv.engine, "libmpv");
-    assert.equal(runtimeManifest.mpv.mediaBackend, "librempeg");
-    assert.ok(runtimeManifest.mpv.decoders.includes("ac4"));
-    assert.match(
-        runtimeManifest.mpv.releaseManifest.url,
-        /^https:\/\/github\.com\/Zencok\/mpv-libre-runtime\/releases\/download\//,
-    );
-    assert.match(runtimeManifest.mpv.releaseManifest.sha256, /^[a-f0-9]{64}$/);
-    assert.match(runtimeManifest.mpv.build, /^runtime-mpv-/);
-    for (const source of ["builder", "mpv", "librempeg", "libplacebo"]) {
-        assert.match(runtimeManifest.mpv.sourceCommits[source], /^[a-f0-9]{40}$/);
-    }
-    for (const target of [
-        "win32-x64",
-        "darwin-x64",
-        "darwin-arm64",
-        "linux-x64",
-        "linux-arm64",
-    ]) {
-        const artifact = runtimeManifest.mpv.platforms[target];
-        assert.match(
-            artifact.url,
-            /^https:\/\/github\.com\/Zencok\/mpv-libre-runtime\/releases\/download\//,
-        );
-        assert.match(artifact.sha256, /^[a-f0-9]{64}$/);
-    }
-    const runtimeInstaller = read("scripts/install-media-runtimes.cjs");
-    assert.match(runtimeInstaller, /archiveUrlPath\.endsWith\("\.tar\.xz"\)/);
-    assert.match(runtimeInstaller, /safeArchivePath\(entryPath\)/);
-    assert.match(runtimeInstaller, /validateReleaseDescriptor/);
-    assert.match(runtimeInstaller, /platformDescriptor\.size/);
-    assert.match(runtimeInstaller, /releaseManifest: descriptor\.releaseManifest/);
-    assert.match(runtimeInstaller, /pruneMpvCommandLineTools/);
-    const runtimeUpdater = read("scripts/update-media-runtime-manifest.cjs");
-    assert.match(runtimeUpdater, /value\.complete === true/);
-    assert.match(runtimeUpdater, /value\.phase === "complete"/);
-    assert.match(runtimeUpdater, /Zencok\/mpv-libre-runtime/);
-    const packageJson = JSON.parse(read("package.json"));
-    assert.equal(packageJson.scripts["runtime:build:mpv"], undefined);
-    assert.match(packageJson.scripts.make, /runtime:install/);
-    assert.equal(fs.existsSync(path.join(projectRoot, "scripts/media-runtime")), false);
-
-    const nativeController = read(
-        "src/renderer/core/track-player/controller/libmpv-audio-controller.ts",
-    );
-    assert.match(nativeController, /class LibmpvAudioController/);
-    assert.match(nativeController, /operation: "load"/);
-    assert.match(nativeController, /headers: this\.normalizeHeaders/);
-    assert.match(nativeController, /operation: "pitch"/);
-    assert.doesNotMatch(nativeController, /activateBrowser|new Audio\(|\.probe\(/);
-    assert.equal(fs.existsSync(path.join(
-        projectRoot,
-        "src/renderer/core/track-player/controller/audio-controller.ts",
-    )), false);
 
     const pluginHost = read("src/shared/plugin-manager/main/plugin-host-client.ts");
     const environmentSource = pluginHost.slice(
@@ -349,15 +288,14 @@ function testPlaybackRecoveryContract() {
         /seekTo: this\.audioController\.hasSource\s*\?\s*this\.progress\.currentTime \?\? 0\s*:\s*0,/,
     );
 
-    // renderer 重新导航/崩溃后主进程要停掉遗留的 libmpv source。
+    // Renderer navigation/crashes retire source registrations and system metadata.
     const nativePlayback = read("src/shared/native-playback/main.ts");
-    assert.match(nativePlayback, /private activeSourceId = ""/);
-    assert.match(nativePlayback, /private stopOrphanedMedia\(\)/);
+    assert.match(nativePlayback, /this\.broker\.release\(owner\)/);
     assert.match(nativePlayback, /systemMediaControls\.resetMedia\(\)/);
-    assert.match(nativePlayback, /this\.beginVideoClose\(\)/);
     assert.match(nativePlayback, /webContents\.on\("did-start-navigation"/);
+    assert.match(nativePlayback, /if \(isMainFrame && !isInPlace\) release\(\)/);
     assert.match(nativePlayback, /webContents\.on\("render-process-gone"/);
-    assert.match(nativePlayback, /operation: "stop", sourceId/);
+    assert.match(nativePlayback, /browserWindow\.once\("closed", release\)/);
 
     // Canonical V2 identities retain JSON ID types; legacy/local queues remain compatible.
     const { createIndexMap } = require("../src/common/index-map.ts");
@@ -383,63 +321,33 @@ function testPlaybackRecoveryContract() {
 }
 
 function testAudioDeviceLossContract() {
-    // 耳机拔出时 libmpv 会以错误结束当前文件。若把它当成普通播放失败上报，
-    // "播放失败时跳过" 会让整个队列一首接一首地跳过去。
-    const nativeHost = read(
-        "src/shared/native-playback/utility/native-playback-host.ts",
-    );
-    assert.match(nativeHost, /const MPV_ERROR_AO_INIT_FAILED = -14;/);
-    assert.match(nativeHost, /function isAudioDeviceFailure\(errorCode: number\)/);
-    assert.match(nativeHost, /lastAudioOutputError/);
-    assert.match(nativeHost, /message\.prefix\?\.startsWith\("ao\/"\)/);
-    assert.match(nativeHost, /WASAPI_ERROR_CODE\.test\(audioOutputError\)/);
-    assert.match(nativeHost, /next === audioExclusiveEnabled/);
-    assert.match(nativeHost, /nextAudioDevice !== currentAudioDevice/);
-    assert.match(
-        nativeHost,
-        /lastErrorKind = isAudioDeviceFailure\(endFile\.error\)\s*\?\s*"audio-device"\s*:\s*"playback";/,
-    );
-    assert.match(nativeHost, /error: lastError, errorKind: lastErrorKind/);
-    // 设备探测只在有 source 时进行，并在 load/stop 时丢弃基线，避免空闲期误报。
-    assert.match(nativeHost, /probeAudioDevices\(Date\.now\(\)\)/);
-    assert.match(nativeHost, /function resetAudioDeviceProbe\(\)/);
-
-    const nativeController = read(
-        "src/renderer/core/track-player/controller/libmpv-audio-controller.ts",
-    );
-    assert.match(
-        nativeController,
-        /snapshot\.errorKind === "audio-device"\s*\?\s*ErrorReason\.AudioDeviceUnavailable/,
-    );
-    assert.match(nativeController, /reloadTrack\(options: \{ seekTo\?: number; autoPlay\?: boolean \}/);
-    assert.match(nativeController, /next === this\.audioExclusive/);
-    // 重载后 playerState 已经是 Paused，播放意图只能取自控制器自身。
-    assert.match(nativeController, /options\.autoPlay \?\? this\.playRequested/);
+    const controller = read("src/renderer/core/track-player/controller/audio-controller.ts");
+    assert.match(controller, /enumerateDevices\(\)/);
+    assert.match(controller, /addEventListener\("devicechange"/);
+    assert.match(controller, /removeEventListener\("devicechange"/);
+    assert.match(controller, /onAudioDevicesChanged\?\.\(\{ removed, added \}\)/);
+    assert.match(controller, /reloadTrack\(options: \{ seekTo\?: number; autoPlay\?: boolean \}/);
+    assert.match(controller, /options\.autoPlay \?\? this\.playRequested/);
+    assert.match(controller, /setAudioContextSinkId\(deviceId\)/);
+    assert.doesNotMatch(controller, /audio-exclusive|libmpv|wasapi/i);
 
     const trackPlayer = read("src/renderer/core/track-player/index.ts");
     const onErrorBlock = trackPlayer.slice(
         trackPlayer.indexOf("audioController.onError = "),
         trackPlayer.indexOf("audioController.onAudioDevicesChanged = "),
     );
-    assert.ok(onErrorBlock.length > 0);
     assert.match(onErrorBlock, /type === ErrorReason\.AudioDeviceUnavailable/);
-    assert.match(trackPlayer, /AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED/);
-    assert.match(trackPlayer, /AUDCLNT_E_ENDPOINT_CREATE_FAILED/);
-    assert.match(trackPlayer, /"playMusic\.wasapiExclusive": false/);
-    assert.match(trackPlayer, /!shouldDisableExclusive\s*&&\s*now - this\.audioDeviceReloadAt/);
-    // 设备错误必须在 emit 之前 return，否则仍会走 playError=skip 分支。
-    assert.ok(
-        onErrorBlock.indexOf("handleAudioDeviceLoss") <
-            onErrorBlock.indexOf("this.ee.emit(PlayerEvents.Error"),
-    );
+    assert.ok(onErrorBlock.indexOf("handleAudioDeviceLoss") < onErrorBlock.indexOf("this.ee.emit(PlayerEvents.Error"));
     assert.match(trackPlayer, /playMusic\.whenDeviceRemoved"\) !== "pause"/);
     assert.match(trackPlayer, /const AUDIO_DEVICE_LOSS_GUARD_MS = /);
-
-    // Chromium 在未授权媒体权限时每类只暴露一个占位设备，设备数量永远不变，
-    // 因此不能再用 enumerateDevices 的长度判断设备移除。
-    const bootstrap = read("src/renderer/document/bootstrap.ts");
-    assert.doesNotMatch(bootstrap, /enumerateDevices/);
-    assert.doesNotMatch(bootstrap, /whenDeviceRemoved/);
+    assert.match(trackPlayer, /now - this\.audioDeviceReloadAt < AUDIO_DEVICE_LOSS_GUARD_MS/);
+    assert.match(trackPlayer, /deviceId\.includes\("\/"\)/);
+    assert.doesNotMatch(trackPlayer, /wasapiExclusive|setWasapiExclusive|AUDCLNT_E/);
+    const settings = read("src/renderer/pages/main-page/views/setting-view/routers/Playback/index.tsx");
+    assert.doesNotMatch(settings, /wasapiExclusive|wasapi_exclusive/);
+    const hook = read("src/hooks/useMediaDevices.ts");
+    assert.match(hook, /navigator\.mediaDevices\.enumerateDevices\(\)/);
+    assert.doesNotMatch(hook, /nativePlayback|fromNativeDevices/);
 }
 
 testLocalMediaUrlContract();

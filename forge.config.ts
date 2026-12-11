@@ -32,9 +32,6 @@ const nsisWebGithubAccelerator = process.env.NSIS_WEB_GITHUB_ACCELERATOR
 // no hardened runtime and no entitlements, so Library Validation stays off;
 // what actually kills utility processes on macOS is *invalid* signatures
 // (stale page hashes), which the bundle signer repairs at package time.
-// The allowLoadingUnsignedLibraries flag in native-playback routes the
-// utility process through the Plugin Helper for the signed-with-identity
-// path.
 const macSignOptions = macSigningConfigured ? {
     identity: process.env.MACOS_SIGN_IDENTITY,
     identityValidation: true,
@@ -56,7 +53,9 @@ const nativeSourceIgnorePlugin = {
                 const existingIgnore = forgeConfig.packagerConfig.ignore;
 
                 forgeConfig.packagerConfig.ignore = (file: string) => {
-                    if (/^[/\\](native|plugin-runtime)($|[/\\])/.test(file)) {
+                    if (/^[/\\]native($|[/\\])/.test(file)
+                        || /^[/\\]src[/\\]rust($|[/\\])/.test(file)
+                        || /[/\\]native_(?:playback_host|video_render_worker)\.js(?:\.map)?$/.test(file)) {
                         return true;
                     }
                     return typeof existingIgnore === "function" ? existingIgnore(file) : false;
@@ -167,7 +166,7 @@ const config: ForgeConfig = {
     plugins: [
         new WebpackPlugin({
             loggerPort: 9200,
-            devContentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file: bakamusic-theme: https: http:; media-src 'self' data: blob: file: bakamusic-theme: https: http:; font-src 'self' data: file: bakamusic-theme:; connect-src 'self' https: http: ws: wss:; worker-src 'self' blob:; frame-src 'self' data: blob: bakamusic-theme:; object-src 'none'; base-uri 'none'; form-action 'none';",
+            devContentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file: bakamusic-theme: https: http:; media-src 'self' data: blob: file: bakamusic-theme: bakamusic-stream: https: http:; font-src 'self' data: file: bakamusic-theme:; connect-src 'self' bakamusic-stream: https: http: ws: wss:; worker-src 'self' blob:; frame-src 'self' data: blob: bakamusic-theme:; object-src 'none'; base-uri 'none'; form-action 'none';",
             devServer: {
                 // Keep liveReload so SCSS/TSX rebuilds still refresh when HMR cannot
                 // apply (common after the async bootstrap/runtime-root split).

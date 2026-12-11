@@ -21,7 +21,7 @@ const nativeDir = path.join(root, "native");
 const outDir = path.join(root, "res", ".service", "native");
 const isCi = process.env.CI === "true";
 const requiredModules = (
-    process.env.REQUIRED_NATIVE_MODULES || "qmc2,ence,taglib,transcode,smtc"
+    process.env.REQUIRED_NATIVE_MODULES || "qmc2,ence,taglib,smtc"
 )
     .split(",")
     .map((name) => name.trim())
@@ -45,7 +45,8 @@ if (isCi) {
 const modules = fs
     .readdirSync(nativeDir, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(nativeDir, d.name, "binding.gyp")))
-    .map((d) => d.name);
+    .map((d) => d.name)
+    .filter((name) => name !== "transcode");
 
 if (modules.length === 0) {
     if (isCi) {

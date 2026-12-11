@@ -1,0 +1,22 @@
+[package]
+name = "baka-audio-decode"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+[dependencies]
+baka-ac4-core = "=0.2.2"
+baka-av3a-core = "=0.1.2"
+baka-av3a-container = "=0.1.2"
+baka-dsd = { path = "../baka-dsd" }
+baka-eac3 = { path = "../baka-eac3" }
+reqwest = { workspace = true, features = ["blocking"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+symphonia = { version = "0.6.1", features = ["all-codecs", "all-formats"] }
+symphonia-opus = "0.1.1"
+thiserror = "2"
+url = "2"
+
+[dev-dependencies]
+rcgen = { version = "0.14.10", default-features = false, features = ["ring"] }

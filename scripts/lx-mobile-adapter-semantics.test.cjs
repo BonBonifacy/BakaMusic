@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
-const adapter = fs.readFileSync(path.join(__dirname, "../plugin-runtime/src/lx_v2_adapter.js"), "utf8");
+const adapter = fs.readFileSync(path.join(__dirname, "../src/rust/src/lx_v2_adapter.js"), "utf8");
 const initialized = "lx.on('request',({source})=>'https://fixture.invalid/'+source);lx.send('inited',{sources:{tx:{type:'music',actions:['musicUrl'],qualitys:['master','128k','bad','128k','flac']},git:{type:'music',actions:['musicUrl'],qualitys:['flac','hires']},local:{type:'music',actions:['musicUrl'],qualitys:[]}}});";
 function fixture(original = initialized) {
     const timers = new Map();

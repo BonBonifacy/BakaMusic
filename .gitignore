@@ -42,7 +42,7 @@ res/.service/native/smtc.node
 !res/.service/native/prebuilt/**/*
 res/.runtime/
 /res/.service/plugin-v2/
-/plugin-runtime/target/
+/src/rust/target/
 
 # Dependency directories
 node_modules/
@@ -126,6 +126,13 @@ UPSTREAM.md
 !README.zh-CN.md
 !changelog.md
 !docs/amll-background.md
-!plugin-runtime/rust/crates/baka-proxy/DESIGN.md
-!plugin-runtime/rust/crates/baka-proxy/src/apple/DESIGN.md
-!plugin-runtime/rust/vendor/temari/BAKA_PATCHES.md
+!src/rust/crates/baka-proxy/DESIGN.md
+!src/rust/crates/baka-proxy/src/apple/DESIGN.md
+!src/rust/vendor/temari/BAKA_PATCHES.md
+!src/rust/crates/baka-core/src/download/DESIGN.md
+!src/rust/crates/baka-logging/DESIGN.md
+!src/rust/crates/baka-plugin-host/DESIGN.md
+!src/rust/crates/baka-video/DESIGN.md
+!src/rust/vendor/rquickjs-sys/BAKA_PATCHES.md
+!src/rust/crates/**/THIRD_PARTY_NOTICES.md
+!src/rust/licenses/**/*.md

@@ -561,7 +561,7 @@ async function uninstallThemePack(themePack: ICommon.IThemePack) {
     await rimraf(assertThemeRoot(root));
 }
 
-export function registerThemeProtocolScheme() {
+export function registerThemeProtocolScheme(additionalSchemes: Electron.CustomScheme[] = []) {
     if (protocolSchemeRegistered) {
         return;
     }
@@ -575,7 +575,7 @@ export function registerThemeProtocolScheme() {
             corsEnabled: true,
             stream: true,
         },
-    }]);
+    }, ...additionalSchemes]);
 }
 
 export async function setupThemePackMain() {

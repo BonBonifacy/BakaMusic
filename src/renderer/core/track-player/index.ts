@@ -23,7 +23,7 @@ import { createIndexMap, IIndexMap } from "@/common/index-map";
 import _trackPlayerStore from "./store";
 import EventEmitter from "eventemitter3";
 import { IAudioController } from "@/types/audio-controller";
-import LibmpvAudioController from "@renderer/core/track-player/controller/libmpv-audio-controller";
+import AudioController from "@renderer/core/track-player/controller/audio-controller";
 import DlnaAudioController from "./controller/dlna-audio-controller";
 import { dlnaDeviceStore } from "./dlna-store";
 import type { DlnaDevice } from "@shared/dlna/common";
@@ -34,7 +34,6 @@ import { createUniqueMap } from "@/common/unique-map";
 import { getLinkedLyric } from "@renderer/core/link-lyric";
 import { fsUtil } from "@shared/utils/renderer";
 import PluginManager from "@shared/plugin-manager/renderer";
-import nativePlayback from "@shared/native-playback/renderer";
 import {
     recordListeningDuration,
     recordPlayback,
@@ -70,9 +69,6 @@ function normalizeLyricOffset(value: unknown) {
 
 /** 同一次设备拔出会同时产生错误和列表变化，这段时间内只处理一次。 */
 const AUDIO_DEVICE_LOSS_GUARD_MS = 5_000;
-/** 独占格式/端点协商失败后改用共享模式，避免同一音源反复重载。 */
-const WASAPI_EXCLUSIVE_INIT_ERROR =
-    /AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED|AUDCLNT_E_ENDPOINT_CREATE_FAILED/i;
 
 const {
     musicQueueStore,
@@ -236,7 +232,7 @@ class TrackPlayer {
     constructor() {
         this.indexMap = createIndexMap();
         this.ee = new EventEmitter();
-        this.audioController = new LibmpvAudioController();
+        this.audioController = new AudioController();
     }
 
     private beginMediaLoad() {
@@ -362,7 +358,7 @@ class TrackPlayer {
     }
 
 
-    private createAudioController(audioController: IAudioController = new LibmpvAudioController()) {
+    private createAudioController(audioController: IAudioController = this.audioController) {
         // 播放结束
         audioController.onEnded = () => {
             this.resetProgress();
@@ -457,14 +453,13 @@ class TrackPlayer {
                 await this.audioController.suspendForVideo?.();
             }
             this.audioController.destroy();
-            this.createAudioController(device ? new DlnaAudioController(device) : new LibmpvAudioController());
+            this.createAudioController(device ? new DlnaAudioController(device) : new AudioController());
             dlnaDeviceStore.setValue(device);
             this.audioController.setVolume(this.isMute ? 0 : this.volume);
             this.audioController.setSpeed(device ? 1 : this.localPlaybackRate?.speed ?? this.speed);
             this.audioController.setPitch(device ? 0 : this.localPlaybackRate?.pitch ?? this.pitch);
             if (!device) {
                 await this.restorePreferredAudioDevice();
-                await this.setWasapiExclusive(!!AppConfig.getConfig("playMusic.wasapiExclusive"));
             }
             if (currentMusic && this.isCurrentMusic(currentMusic)) {
                 const { generation, signal } = this.beginMediaLoad();
@@ -539,16 +534,6 @@ class TrackPlayer {
         this.currentIndex = playlistIndex;
 
         void this.setAudioOutputDevice(deviceId);
-
-        // Windows WASAPI exclusive: apply preference before first play.
-        if (AppConfig.getConfig("playMusic.wasapiExclusive")) {
-            void this.setWasapiExclusive(true);
-        }
-        AppConfig.onConfigUpdate((patch) => {
-            if (Object.prototype.hasOwnProperty.call(patch, "playMusic.wasapiExclusive")) {
-                void this.setWasapiExclusive(!!patch["playMusic.wasapiExclusive"]);
-            }
-        });
 
         if (volume !== null && volume !== undefined) {
             this.audioController.setVolume(this.normalizeVolume(volume));
@@ -1223,11 +1208,16 @@ class TrackPlayer {
 
     public async setAudioOutputDevice(deviceId?: string) {
         // "" / "auto" / "default" 都表示跟随系统默认输出
-        this.preferredSinkId = !deviceId || deviceId === "auto" || deviceId === "default"
+        this.preferredSinkId = !deviceId || deviceId === "auto" || deviceId === "default" || deviceId.includes("/")
             ? ""
             : deviceId;
         this.sinkFallbackActive = false;
         await this.applyAudioOutputDevice(this.preferredSinkId);
+        if (deviceId?.includes("/")) {
+            await AppConfig.setConfig({ "playMusic.audioOutputDevice": {
+                deviceId: "default", label: "Default", kind: "audiooutput", groupId: "",
+            } as MediaDeviceInfo });
+        }
     }
 
     private async applyAudioOutputDevice(deviceId: string) {
@@ -1243,7 +1233,7 @@ class TrackPlayer {
      *
      * - `removed`：设备列表少了一项，但播放可能仍在继续（`auto` 会跟随新的默认
      *   设备），只需要按偏好决定停不停。
-     * - `error`：libmpv 因为打不开设备结束了当前文件，音源必须重新载入，否则连
+     * - `error`：Chromium 因为打不开设备结束了当前文件，音源必须重新载入，否则连
      *   播放按钮都点不动。
      *
      * 同一次拔出往往两种信号都会来，且先后顺序不固定：策略部分用时间窗去重，恢复
@@ -1258,10 +1248,6 @@ class TrackPlayer {
         this.audioDeviceLossAt = now;
         const keepPlaying = AppConfig.getConfig("playMusic.whenDeviceRemoved") !== "pause";
         const reasonMessage = reason instanceof Error ? reason.message : String(reason ?? "");
-        const shouldDisableExclusive = cause === "error"
-            && AppConfig.getConfig("playMusic.wasapiExclusive")
-            && WASAPI_EXCLUSIVE_INIT_ERROR.test(reasonMessage);
-
         if (cause === "removed") {
             if (duplicated) {
                 return;
@@ -1278,18 +1264,7 @@ class TrackPlayer {
             deviceId: this.preferredSinkId || "auto",
         });
 
-        if (shouldDisableExclusive) {
-            logger.logInfo("WASAPI exclusive mode disabled after audio initialization failure");
-            await this.setWasapiExclusive(false);
-            await AppConfig.setConfig({ "playMusic.wasapiExclusive": false });
-        }
-
-        // 回落之后如果还是打不开设备，就不再重试，避免重载风暴。
-        // 但独占刚被关闭时输出模式已变更，必须允许这一次共享模式重载。
-        if (
-            !shouldDisableExclusive
-            && now - this.audioDeviceReloadAt < AUDIO_DEVICE_LOSS_GUARD_MS
-        ) {
+        if (now - this.audioDeviceReloadAt < AUDIO_DEVICE_LOSS_GUARD_MS) {
             this.setPlayerState(PlayerState.Paused);
             return;
         }
@@ -1302,7 +1277,7 @@ class TrackPlayer {
         // Paused，这里读不出用户到底是不是在播。
         const reloaded = this.audioController.reloadTrack?.({
             seekTo: resumeAt,
-            autoPlay: keepPlaying || shouldDisableExclusive ? undefined : false,
+            autoPlay: keepPlaying ? undefined : false,
         });
         if (!reloaded) {
             this.setPlayerState(PlayerState.Paused);
@@ -1314,7 +1289,7 @@ class TrackPlayer {
         if (!this.preferredSinkId || this.sinkFallbackActive) {
             return;
         }
-        const devices = await this.listNativeAudioDeviceIds();
+        const devices = await this.listAudioDeviceIds();
         if (devices?.has(this.preferredSinkId)) {
             return;
         }
@@ -1327,7 +1302,7 @@ class TrackPlayer {
         if (!this.sinkFallbackActive || !this.preferredSinkId) {
             return;
         }
-        const devices = await this.listNativeAudioDeviceIds();
+        const devices = await this.listAudioDeviceIds();
         if (!devices?.has(this.preferredSinkId)) {
             return;
         }
@@ -1335,25 +1310,13 @@ class TrackPlayer {
         await this.applyAudioOutputDevice(this.preferredSinkId);
     }
 
-    private async listNativeAudioDeviceIds() {
+    private async listAudioDeviceIds() {
         try {
-            const devices = await nativePlayback.listAudioDevices();
-            return new Set(devices.map((device) => device.id));
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            return new Set(devices.filter((device) => device.kind === "audiooutput").map((device) => device.deviceId));
         } catch (e) {
             logger.logInfo("list audio devices failed", toError(e));
             return null;
-        }
-    }
-
-    /**
-     * Enable or disable Windows WASAPI exclusive mode on the libmpv audio path.
-     * No-op on non-Windows builds where the host ignores the exclusive flag.
-     */
-    public async setWasapiExclusive(enabled: boolean) {
-        try {
-            await this.audioController.setAudioExclusive?.(enabled);
-        } catch (e) {
-            logger.logError("设置 WASAPI 独占模式失败", toError(e));
         }
     }
 

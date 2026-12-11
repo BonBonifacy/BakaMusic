@@ -60,7 +60,7 @@ class AudioController {
     pause() { this.playerState = PlayerState.Paused; }
     play() { this.playerState = PlayerState.Playing; }
 }
-for (const file of ["libmpv-audio-controller", "dlna-audio-controller"]) {
+for (const file of ["audio-controller", "dlna-audio-controller"]) {
     mock(`../src/renderer/core/track-player/controller/${file}.ts`, { __esModule: true, default: AudioController });
 }
 

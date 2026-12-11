@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import nativePlayback from "@shared/native-playback/renderer";
-import type { INativeAudioOutputDevice } from "@shared/native-playback/common";
 
-/**
- * Shape stored in `playMusic.audioOutputDevice`.
- * Uses mpv device ids (`auto`, `wasapi/{guid}`, …), not Chromium sink ids.
- */
+/** Chromium output device IDs stored in playback preferences. */
 export type IOutputAudioDeviceOption = MediaDeviceInfo | {
     deviceId: string;
     label: string;
@@ -36,20 +31,11 @@ function createOutputDeviceOption(
     };
 }
 
-function fromNativeDevices(devices: INativeAudioOutputDevice[]): IOutputAudioDeviceOption[] {
-    if (!devices.length) {
-        return [createOutputDeviceOption("auto", "Default")];
-    }
-    return devices.map((device) => createOutputDeviceOption(device.id, device.description));
-}
-
 function fromChromiumDevices(devices: MediaDeviceInfo[]): IOutputAudioDeviceOption[] {
     const outputs = devices.filter((item) => item.kind === "audiooutput");
     if (!outputs.length) {
         return [createOutputDeviceOption("auto", "Default")];
     }
-    // Chromium sink ids are not usable by libmpv; still surface a Default entry
-    // plus any labeled devices for older fallback paths.
     const mapped = outputs.map((item) =>
         createOutputDeviceOption(
             item.deviceId || "auto",
@@ -62,24 +48,11 @@ function fromChromiumDevices(devices: MediaDeviceInfo[]): IOutputAudioDeviceOpti
     return mapped;
 }
 
-/**
- * Audio output devices for settings / track player.
- * Prefer libmpv `audio-device-list` so WASAPI exclusive mode receives real device ids.
- */
+/** Audio output devices available to Chromium playback. */
 export function useOutputAudioDevices(): IOutputAudioDeviceOption[] | null {
     const [devices, setDevices] = useState<IOutputAudioDeviceOption[] | null>(null);
 
     const refresh = useCallback(async () => {
-        try {
-            const nativeDevices = await nativePlayback.listAudioDevices();
-            if (Array.isArray(nativeDevices) && nativeDevices.length > 0) {
-                setDevices(fromNativeDevices(nativeDevices));
-                return;
-            }
-        } catch {
-            // Fall through to Chromium enumeration.
-        }
-
         try {
             if (!navigator.mediaDevices?.enumerateDevices) {
                 setDevices([createOutputDeviceOption("auto", "Default")]);

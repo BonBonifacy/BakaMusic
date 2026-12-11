@@ -50,31 +50,18 @@ assert.match(mainSource, /"download\.fileNamingCustom"/);
 assert.match(mainSource, /"download\.fileNamingBatchIndexFormat"/);
 assert.match(mainSource, /"download\.coverImageMode"/);
 assert.match(mainSource, /new Set\(\["compatible-jpeg", "original"\]\)/);
-assert.match(mainSource, /"playMusic\.wasapiExclusive"/);
+const writableConfigBlock = mainSource.slice(mainSource.indexOf("const rendererWritableConfigKeys"), mainSource.indexOf("const lyricWritableConfigKeys"));
+assert.doesNotMatch(writableConfigBlock, /wasapiExclusive/);
+assert.match(mainSource, /delete \(this\.config as unknown as Record<string, unknown>\)\["playMusic\.wasapiExclusive"\]/);
+assert.match(mainSource, /"download\.transcodeMp3Bitrate"\] === "v0"/);
+assert.match(mainSource, /this\.config\["download\.transcodeMp3Bitrate"\] = "320k"/);
+assert.match(mainSource, /new Set\(\["192k", "256k", "320k"\]\)/);
 
-const hostSource = fs.readFileSync(path.join(
-    __dirname,
-    "../src/shared/native-playback/utility/native-playback-host.ts",
-), "utf8");
-assert.match(hostSource, /audio-exclusive/);
-assert.match(hostSource, /ao", "wasapi"/);
-assert.match(hostSource, /BAKAMUSIC_WASAPI_EXCLUSIVE/);
-assert.match(hostSource, /audio-device-list/);
-assert.match(hostSource, /list-audio-devices/);
-
-const playbackCommonSource = fs.readFileSync(path.join(
-    __dirname,
-    "../src/shared/native-playback/common.ts",
-), "utf8");
-assert.match(playbackCommonSource, /operation: "audio-exclusive"/);
-assert.match(playbackCommonSource, /INativeAudioOutputDevice/);
-
-const mediaDevicesHookSource = fs.readFileSync(path.join(
-    __dirname,
-    "../src/hooks/useMediaDevices.ts",
-), "utf8");
-assert.match(mediaDevicesHookSource, /listAudioDevices/);
-assert.match(mediaDevicesHookSource, /fromNativeDevices/);
+const playbackCommonSource = fs.readFileSync(path.join(__dirname, "../src/shared/native-playback/common.ts"), "utf8");
+assert.doesNotMatch(playbackCommonSource, /audio-exclusive/);
+const mediaDevicesHookSource = fs.readFileSync(path.join(__dirname, "../src/hooks/useMediaDevices.ts"), "utf8");
+assert.match(mediaDevicesHookSource, /enumerateDevices/);
+assert.doesNotMatch(mediaDevicesHookSource, /nativePlayback|fromNativeDevices/);
 
 const defaultConfigSource = fs.readFileSync(path.join(
     __dirname,
@@ -84,6 +71,8 @@ assert.match(defaultConfigSource, /"download\.fileNamingType": "preset"/);
 assert.match(defaultConfigSource, /"download\.fileNamingPreset": "title-artist"/);
 assert.match(defaultConfigSource, /"download\.fileNamingBatchIndexFormat": "none"/);
 assert.match(defaultConfigSource, /"download\.coverImageMode": "compatible-jpeg"/);
+assert.doesNotMatch(defaultConfigSource, /wasapiExclusive/);
+assert.match(defaultConfigSource, /"download\.transcodeMp3Bitrate": "320k"/);
 
 const rendererSource = fs.readFileSync(path.join(
     __dirname,

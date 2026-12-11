@@ -1,69 +1,37 @@
 import { ipcRenderer } from "electron";
 import exposeInMainWorld from "@/preload/expose-in-main-world";
-import type { INativeVideoFrame } from "./video-frame";
 import type {
-    INativeVideoEvent,
-    INativeVideoOpenRequest,
-    INativeVideoSourceSelect,
-    INativeVideoSourcesUpdate,
-    INativeVideoSurfaceUpdate,
+    INativePlaybackSnapshot,
+    IPreparePlaybackSource,
+    IPreparedPlaybackSource,
+    IVideoPlaybackSession,
     NativeVideoCommand,
+    IPrepareVideoSource,
+    IPreparedVideoSource,
+    IVideoClockUpdate,
 } from "./common";
 
-async function openVideo(value: INativeVideoOpenRequest) {
-    await ipcRenderer.invoke("@shared/native-playback/open-video", value);
-}
-
-async function prepareVideoOverlay(sourceId: string) {
-    await ipcRenderer.invoke("@shared/native-playback/prepare-video-overlay", sourceId);
-}
-
-async function updateVideoSources(value: INativeVideoSourcesUpdate) {
-    await ipcRenderer.invoke("@shared/native-playback/update-video-sources", value);
-}
-
-async function selectVideoSource(value: INativeVideoSourceSelect) {
-    await ipcRenderer.invoke("@shared/native-playback/select-video-source", value);
-}
-
-async function videoCommand(value: NativeVideoCommand) {
-    await ipcRenderer.invoke("@shared/native-playback/video-command", value);
-}
-
-async function updateVideoSurface(value: INativeVideoSurfaceUpdate) {
-    await ipcRenderer.invoke("@shared/native-playback/update-video-surface", value);
-}
-
-async function closeVideo(sourceId: string) {
-    await ipcRenderer.invoke("@shared/native-playback/close-video", sourceId);
-}
-
-function onVideoEvent(callback: (event: INativeVideoEvent) => void) {
-    const listener = (_event: Electron.IpcRendererEvent, value: INativeVideoEvent) => {
-        callback(value);
-    };
-    ipcRenderer.on("@shared/native-playback/video-event", listener);
-    return () => ipcRenderer.removeListener("@shared/native-playback/video-event", listener);
-}
-
 export const mod = {
-    onVideoFrame(callback: (frame: INativeVideoFrame) => void) {
-        const listener = (_event: Electron.IpcRendererEvent, frame: INativeVideoFrame) => callback(frame);
-        ipcRenderer.on("@shared/native-playback/video-frame", listener);
-        return () => ipcRenderer.removeListener("@shared/native-playback/video-frame", listener);
+    prepareVideo: (value: IPrepareVideoSource): Promise<IPreparedVideoSource> => ipcRenderer.invoke("@shared/native-playback/prepare-video", value),
+    updateVideoClock: (value: IVideoClockUpdate): Promise<void> => ipcRenderer.invoke("@shared/native-playback/update-video-clock", value),
+    releaseVideo: (sourceId: string): Promise<void> => ipcRenderer.invoke("@shared/native-playback/release-video", sourceId),
+    prepareSource: (value: IPreparePlaybackSource): Promise<IPreparedPlaybackSource> => ipcRenderer.invoke("@shared/native-playback/prepare-source", value),
+    releaseSource: async (sourceId: string): Promise<void> => {
+        await ipcRenderer.invoke("@shared/native-playback/release-source", sourceId);
     },
-    acknowledgeVideoFrame(sourceId: string, frameId: number) {
-        void ipcRenderer.invoke("@shared/native-playback/video-frame-ack", sourceId, frameId)
-            .catch(() => undefined);
+    beginVideoSession: async (value: IVideoPlaybackSession): Promise<void> => {
+        await ipcRenderer.invoke("@shared/native-playback/begin-video-session", value);
     },
-    prepareVideoOverlay,
-    openVideo,
-    updateVideoSources,
-    selectVideoSource,
-    videoCommand,
-    updateVideoSurface,
-    closeVideo,
-    onVideoEvent,
+    endVideoSession: async (sourceId: string): Promise<void> => {
+        await ipcRenderer.invoke("@shared/native-playback/end-video-session", sourceId);
+    },
+    publishVideoSnapshot: async (value: INativePlaybackSnapshot): Promise<void> => {
+        await ipcRenderer.invoke("@shared/native-playback/publish-video-snapshot", value);
+    },
+    onVideoCommand(callback: (command: NativeVideoCommand) => void) {
+        const listener = (_event: Electron.IpcRendererEvent, value: NativeVideoCommand) => callback(value);
+        ipcRenderer.on("@shared/native-playback/video-command", listener);
+        return () => ipcRenderer.removeListener("@shared/native-playback/video-command", listener);
+    },
 };
-
 exposeInMainWorld("@shared/native-playback", mod);
